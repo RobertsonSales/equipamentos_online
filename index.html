@@ -328,6 +328,49 @@ header{gap:12px}
 #idleBox p{margin:0 0 6px;color:var(--muted);font-size:14px;line-height:1.5}
 #idleBox .idle-n{display:block;margin:10px 0 18px;font-size:44px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--warn)}
 #idleBox .idle-ac{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+
+/* ===== v10 — Situação do equipamento (Ativo / Inativo) ===== */
+.st-ativo{background:#14b8a61a;color:#5eead4}
+.st-inativo{background:#94a3b81f;color:#cbd5e1;outline:1px dashed #94a3b899;outline-offset:-1px}
+.eq.inativo{opacity:.6;border-style:dashed;background:repeating-linear-gradient(135deg,transparent 0 10px,#ffffff05 10px 20px)}
+.eq.inativo:hover{opacity:1}
+.eq-pills{display:flex;gap:4px;flex:0 0 auto}
+tr.inativo td{color:var(--muted)}
+tr.inativo td:first-child{box-shadow:inset 3px 0 0 #94a3b8}
+.sit-bar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:12px;border:1px solid #14b8a655;background:#14b8a610;transition:.2s}
+.sit-bar.off{border-color:#94a3b8;border-style:dashed;background:#94a3b814}
+.sit-bar .sit-info{display:flex;align-items:center;gap:10px;flex-wrap:wrap;min-width:0}
+.sit-bar .sit-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted)}
+.sit-bar small{color:var(--muted);font-size:12px}
+.sit-bar small.warn{color:#fcd34d}
+.sit-btn{font-weight:700}
+.sit-btn.to-off{color:#fca5a5;border-color:#ef444466}
+.sit-btn.to-off:hover{border-color:var(--bad)}
+.sit-btn.to-on{color:#86efac;border-color:#22c55e66}
+.sit-btn.to-on:hover{border-color:var(--ok)}
+#fTitle .pill{margin-left:8px;vertical-align:middle}
+
+/* ===== v10 — Busca inteligente nos campos Cliente e Unidade do formulário ===== */
+.cbx-wrap{position:relative}
+.cbx-wrap input{padding-right:32px!important}
+.cbx-ico{position:absolute;right:11px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none}
+.cbx-list{display:none;position:absolute;z-index:8;left:0;right:0;top:calc(100% + 4px);min-width:min(340px,80vw);max-height:300px;overflow-y:auto;overscroll-behavior:contain;background:var(--panel2);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:4px}
+.cbx-list.on{display:block}
+.cbx-list.dir{left:auto}   /* campo na metade direita: a lista cresce para a esquerda */
+.cbx-grp{padding:8px 10px 4px;font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.cbx-it{padding:8px 10px;border-radius:8px;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.cbx-it:hover,.cbx-it.act{background:#14b8a61f}
+.cbx-it b{font-weight:600;font-size:13.5px;overflow-wrap:anywhere}
+.cbx-it b mark{background:#14b8a640;color:#a7f3ec;border-radius:3px;padding:0 1px}
+.cbx-it small{color:var(--muted);font-size:11.5px;overflow-wrap:anywhere}
+.cbx-it.cur b::after{content:" ✓";color:var(--brand)}
+.cbx-new{padding:8px 10px;font-size:12px;color:#5eead4;border-top:1px solid var(--line);margin-top:4px}
+.cbx-empty{padding:10px;font-size:12.5px;color:var(--muted)}
+.cbx-hint{display:block;min-height:0;margin-top:4px;font-size:11.5px;color:var(--muted)}
+.cbx-hint.warn{color:#fcd34d}
+.cbx-hint.new{color:#5eead4}
+.field input.auto{border-color:var(--brand);box-shadow:0 0 0 3px #14b8a633;transition:box-shadow .6s}
+@media (max-width:600px){ .cbx-wrap input{font-size:16px} .cbx-list{max-height:45vh} .sit-bar{flex-direction:column;align-items:stretch} .sit-btn{justify-content:center} }
 </style>
 </head>
 <body>
@@ -418,7 +461,7 @@ header{gap:12px}
   <iframe class="pdf" id="pdfFrame"></iframe>
 </div></div>
 
-<div id="ver">v9.0 · 15/10/2026</div>
+<div id="ver">v10.0 · 26/10/2026</div>
 <div class="loader" id="loader"><div class="spin"></div></div>
 <div class="toast" id="toast"></div>
 
@@ -432,8 +475,21 @@ const SEED = [{"ID": "demo-0", "REGIÃO": "ZONA NORTE", "CATEGORIA": "URINÁLISE
 const COLS = ["REGIÃO","CATEGORIA","INSTALAÇÃO","UNIDADE","EQUIPAMENTO","SERIAL","CD PAT","SETOR","TEC","CLIENTE","PREV. ATUAL","PROX.","RESPONSAVÉL","TROCA DE LÂMP","TROCA DE PROB","TROCA REFER","TROCA DA LS","OBS","LOCAÇÃO R$","CNPJ"];
 const DATE_COLS = ["INSTALAÇÃO","PREV. ATUAL","PROX."];
 const TABLE_COLS = ["CLIENTE","UNIDADE","CATEGORIA","EQUIPAMENTO","SERIAL","CD PAT","RESPONSAVÉL","PREV. ATUAL","PROX.","REGIÃO"];
-const ALIAS = {cliente:"CLIENTE",unidade:"UNIDADE",categoria:"CATEGORIA",cat:"CATEGORIA",equipamento:"EQUIPAMENTO",eq:"EQUIPAMENTO",serial:"SERIAL",pat:"CD PAT",patrimonio:"CD PAT",responsavel:"RESPONSAVÉL",resp:"RESPONSAVÉL",regiao:"REGIÃO",cnpj:"CNPJ",status:"_status"};
+const ALIAS = {cliente:"CLIENTE",unidade:"UNIDADE",categoria:"CATEGORIA",cat:"CATEGORIA",equipamento:"EQUIPAMENTO",eq:"EQUIPAMENTO",serial:"SERIAL",pat:"CD PAT",patrimonio:"CD PAT",responsavel:"RESPONSAVÉL",resp:"RESPONSAVÉL",regiao:"REGIÃO",cnpj:"CNPJ",status:"_status",situacao:"_sit",sit:"_sit"};
 const ST = {vencida:"Vencida",proxima:"Vence em 30d",emdia:"Em dia",sem:"Sem data"};
+/* ---- Situação do equipamento (v10) ----
+   Gravada na coluna "SITUAÇÃO" da planilha com ATIVO / INATIVO. Célula vazia = Ativo (registros antigos).
+   O nome real do cabeçalho é detectado na leitura (aceita "SITUAÇÃO", "Situacao", "SITUACAO"…). */
+let SIT_KEY = 'SITUAÇÃO', SIT_OK = true;            // SIT_OK=false → a planilha ainda não tem a coluna
+const SIT = {ativo:"Ativo", inativo:"Inativo"};
+const isInativo = v => norm(v).startsWith('inativ');
+const ativo = r => !isInativo(r[SIT_KEY]);
+const sitOf = r => ativo(r) ? 'ativo' : 'inativo';
+const sitPill = r => ativo(r) ? '' : `<span class="pill st-inativo" title="Equipamento inativo — fora de operação, cadastro mantido">Inativo</span>`;
+function detectarColunaSit(list, live){
+  const k = list.length ? Object.keys(list[0]).find(c => norm(c).replace(/[^a-z]/g,'') === 'situacao') : null;
+  SIT_KEY = k || 'SITUAÇÃO'; SIT_OK = !!k || !live;
+}
 
 let rows = [], state = {q:'', f:{}, sort:{k:'PROX.',d:1}}, current=null, charts={}, pdfDoc=null;
 const $ = s => document.querySelector(s);
@@ -511,6 +567,7 @@ async function reload(force){
     const c = force ? null : lerCache();
     if(c){ LIVE = true; rows = normalizar(c.rows); setBadge(true, c.at); }              // sem consulta à planilha
     else { LIVE = await probe(); rows = normalizar(await api('GET')); if(LIVE) gravarCache(rows); setBadge(LIVE, null); }
+    detectarColunaSit(rows, LIVE);
     aplicarPadraoCategoria();
     buildFilters(); render();
     if(force==='botao' && LIVE) toast('Dados atualizados');
@@ -522,13 +579,13 @@ async function reload(force){
 /* Cada filtro de lista é uma caixa com busca + checkboxes de seleção múltipla
    (Marcar todos / Desmarcar todos). state.f[k] guarda um ARRAY de valores
    escolhidos; vazio = "Todos". Datas (_de/_ate) continuam como texto. */
-const FILTERS = [["CLIENTE","Cliente"],["UNIDADE","Unidade"],["CATEGORIA","Categoria"],["EQUIPAMENTO","Equipamento"],["REGIÃO","Região"],["_status","Status preventiva"]];
+const FILTERS = [["CLIENTE","Cliente"],["UNIDADE","Unidade"],["CATEGORIA","Categoria"],["EQUIPAMENTO","Equipamento"],["REGIÃO","Região"],["_status","Status preventiva"],["_sit","Situação"]];
 const cmpPt = (a,b) => String(a).localeCompare(String(b),'pt-BR',{numeric:true});
-function uniq(k, list=rows){ return [...new Set(list.map(r=>k==='_status'?status(r):r[k]).filter(v=>v!==''&&v!=null).map(String))].sort(cmpPt); }
+const valOf = (r,k) => k==='_status' ? status(r) : k==='_sit' ? sitOf(r) : String(r[k] ?? '');
+function uniq(k, list=rows){ return [...new Set(list.map(r=>valOf(r,k)).filter(v=>v!==''))].sort(cmpPt); }
 const sel = k => { const v=state.f[k]; return Array.isArray(v) ? v : (v ? [String(v)] : []); };
 const single = k => { const a=sel(k); return a.length===1 ? a[0] : ''; };
-const valOf = (r,k) => k==='_status' ? status(r) : String(r[k] ?? '');
-const optText = (k,v) => k==='_status' ? ST[v] : v;
+const optText = (k,v) => k==='_status' ? ST[v] : k==='_sit' ? SIT[v] : v;
 const isProprio = r => norm(r['CD PAT']) === 'proprio';
 /* Registro atende aos filtros ativos (opcionalmente ignorando um deles) */
 function matchF(r, skip){
@@ -656,10 +713,11 @@ function filtered(){
   return rows.filter(r=>{
     if(!matchF(r)) return false;
     for(const [k,v] of Object.entries(fields)){
+      if(k==='_sit'){ if(!norm(SIT[sitOf(r)]).startsWith(v)) return false; continue; }   // "ativo" não casa com "inativo"
       const val = k==='_status' ? norm(status(r)+' '+ST[status(r)]) : norm(r[k]);
       if(!val.includes(v)) return false;
     }
-    const hay = norm(COLS.map(c=>r[c]).join(' ')+' '+ST[status(r)]);
+    const hay = norm(COLS.map(c=>r[c]).join(' ')+' '+ST[status(r)]+(ativo(r)?'':' inativo'));
     return terms.every(t=>hay.includes(t));
   });
 }
@@ -691,7 +749,8 @@ function suggest(){
   const out=[];
   [["CLIENTE","cliente"],["UNIDADE","unidade"],["EQUIPAMENTO","equipamento"],["CATEGORIA","categoria"],["RESPONSAVÉL","responsavel"],["SERIAL","serial"]].forEach(([k,a])=>
     uniq(k).forEach(v=>{ if(norm(v).includes(last)) out.push([a,v]); }));
-  sg.innerHTML = out.slice(0,10).map(([a,v])=>`<div data-v='${a}:"${esc(v)}"'><span>${esc(v)}</span><small>${a}</small></div>`).join('');
+  if('inativo'.startsWith(last) && rows.some(r=>!ativo(r))) out.unshift(['situacao','inativo']);
+  sg.innerHTML = out.slice(0,10).map(([a,v])=>`<div data-v='${a}:"${esc(v)}"'><span>${esc(a==='situacao'?'Equipamentos inativos':v)}</span><small>${a}</small></div>`).join('');
   sg.style.display = out.length?'block':'none';
   [...sg.children].forEach(d=>d.onclick=()=>{ const parts=q.value.split(/\s+/); parts.pop(); parts.push(d.dataset.v); q.value=parts.join(' ').trim()+' '; state.q=q.value.trim(); sg.style.display='none'; syncQClear(); q.focus(); render(); });
 }
@@ -706,6 +765,7 @@ function renderKpis(d){
   const n=d.length||1, conf=Math.round((c.emdia+c.proxima)/n*100);
   const clientes=new Set(d.map(r=>r.CLIENTE)).size, unid=new Set(d.map(r=>r.CLIENTE+'|'+r.UNIDADE)).size, cats=new Set(d.map(r=>r.CATEGORIA)).size;
   const proprios=d.filter(isProprio).length, proprioAtivo=!!state.f._proprio;
+  const inativos=d.filter(r=>!ativo(r)).length, soInativos=sel('_sit').length===1 && single('_sit')==='inativo';
   const K=[
     ['Equipamentos',d.length,`${cats} categorias`,'var(--brand)',100,null],
     ['Clientes · Unidades',`${clientes} · ${unid}`,`${(d.length/(unid||1)).toFixed(1)} equip./unidade`,'var(--brand2)',100,null],
@@ -714,19 +774,26 @@ function renderKpis(d){
     ['Vencidas',c.vencida,'ação imediata','var(--bad)',c.vencida/n*100,'vencida'],
     ['Vencem em 30 dias',c.proxima,'planejar visitas','var(--warn)',c.proxima/n*100,'proxima'],
     ['Em dia',c.emdia,'próxima > 30 dias','var(--ok)',c.emdia/n*100,'emdia'],
+    ['Inativos',inativos,'fora de operação · cadastro mantido','#94a3b8',inativos/n*100,'_sit'],
   ];
-  $('#kpis').innerHTML = K.map(([l,v,s,col,p,st])=>`<div class="kpi${st==='_proprio'&&proprioAtivo?' active':''}" style="--c:${col}" ${st&&st!=='_proprio'?`data-st="${st}"`:''}${st==='_proprio'?` data-own="1" role="button" tabindex="0" aria-pressed="${proprioAtivo}" title="${proprioAtivo?'Mostrar todos os equipamentos':'Mostrar apenas os equipamentos próprios'}"`:''}><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div><div class="bar"><b style="width:${Math.min(100,p)}%"></b></div></div>`).join('');
+  /* _proprio e _sit são botões liga/desliga; os demais filtram o status da preventiva */
+  const TOG={_proprio:[proprioAtivo,'Mostrar todos os equipamentos','Mostrar apenas os equipamentos próprios'],
+             _sit:[soInativos,'Mostrar todos os equipamentos (ativos e inativos)','Mostrar apenas os equipamentos inativos']};
+  $('#kpis').innerHTML = K.map(([l,v,s,col,p,st])=>{ const t=TOG[st];
+    const attrs = t ? ` data-tog="${st}" role="button" tabindex="0" aria-pressed="${t[0]}" title="${t[0]?t[1]:t[2]}"` : st ? ` data-st="${st}"` : '';
+    return `<div class="kpi${t&&t[0]?' active':''}" style="--c:${col}"${attrs}><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div><div class="bar"><b style="width:${Math.min(100,p)}%"></b></div></div>`; }).join('');
   $('#kpis').querySelectorAll('[data-st]').forEach(el=>el.onclick=()=>{ state.f._status = (single('_status')===el.dataset.st && sel('_status').length===1) ? [] : [el.dataset.st]; buildFilters(); render(); });
-  const own=$('#kpis [data-own]');
-  const toggleProprio=()=>{ state.f._proprio=!state.f._proprio; buildFilters(); render(); };
-  if(own){ own.onclick=toggleProprio; own.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); toggleProprio(); } }; }
+  const alternar = k => { if(k==='_proprio') state.f._proprio=!state.f._proprio; else state.f._sit = soInativos ? [] : ['inativo']; buildFilters(); render(); };
+  $('#kpis').querySelectorAll('[data-tog]').forEach(el=>{ el.onclick=()=>alternar(el.dataset.tog); el.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); alternar(el.dataset.tog); } }; });
 }
 function insightsList(d){
   const L=[]; if(!d.length) return ['Nenhum registro no cenário atual.'];
   const venc=d.filter(r=>status(r)==='vencida').sort((a,b)=>days(a['PROX.'])-days(b['PROX.']));
-  if(venc.length) L.push(`<b>${venc.length}</b> preventiva(s) vencida(s). Mais crítica: <b>${esc(venc[0].EQUIPAMENTO)}</b> (${esc(venc[0].UNIDADE)}${venc[0].CNPJ?` · CNPJ ${esc(venc[0].CNPJ)}`:''}) há ${-days(venc[0]['PROX.'])} dias.`);
+  const ina=d.filter(r=>!ativo(r)), vencIna=ina.filter(r=>status(r)==='vencida').length;
+  if(ina.length) L.push(`<b>${ina.length}</b> equipamento(s) <b>inativo(s)</b> no cenário${ina.length===d.length?'':` (${d.length-ina.length} ativo(s))`}${vencIna?` — ${vencIna} deles com preventiva vencida`:''}.`);
+  if(venc.length) L.push(`<b>${venc.length}</b> preventiva(s) vencida(s). Mais crítica: <b>${esc(venc[0].EQUIPAMENTO)}</b>${ativo(venc[0])?'':' [inativo]'} (${esc(venc[0].UNIDADE)}${venc[0].CNPJ?` · CNPJ ${esc(venc[0].CNPJ)}`:''}) há ${-days(venc[0]['PROX.'])} dias.`);
   const next=d.filter(r=>r['PROX.']&&days(r['PROX.'])>=0).sort((a,b)=>days(a['PROX.'])-days(b['PROX.']))[0];
-  if(next) L.push(`Próxima preventiva: <b>${esc(next.EQUIPAMENTO)}</b> em ${br(next['PROX.'])} (${days(next['PROX.'])} dias) — ${esc(next['RESPONSAVÉL']||'sem responsável')}.`);
+  if(next) L.push(`Próxima preventiva: <b>${esc(next.EQUIPAMENTO)}</b>${ativo(next)?'':' [inativo]'} em ${br(next['PROX.'])} (${days(next['PROX.'])} dias) — ${esc(next['RESPONSAVÉL']||'sem responsável')}.`);
   const resp={}; d.forEach(r=>{const k=r['RESPONSAVÉL']||'Sem responsável'; resp[k]=(resp[k]||0)+1;});
   const top=Object.entries(resp).sort((a,b)=>b[1]-a[1])[0]; L.push(`<b>${esc(top[0])}</b> concentra ${Math.round(top[1]/d.length*100)}% dos equipamentos (${top[1]}).`);
   const semResp=d.filter(r=>!r['RESPONSAVÉL']).length; if(semResp) L.push(`<b>${semResp}</b> equipamento(s) sem responsável técnico definido.`);
@@ -757,24 +824,26 @@ function group(d){ const g={}; d.forEach(r=>{ (g[r.CLIENTE||'—']??={cnpj:new S
 function stSummary(list){
   const c={vencida:0,proxima:0,emdia:0,sem:0}; list.forEach(r=>c[status(r)]++);
   const P=(cls,t)=>`<span class="pill st-${cls}">${t}</span>`;
-  if(list.length && c.emdia===list.length) return P('emdia','OK');          // OK só quando TODOS estão em dia
+  const ina=list.filter(r=>!ativo(r)).length, I=ina?P('inativo',`${ina} inativo(s)`):'';
+  if(list.length && c.emdia===list.length) return P('emdia','OK')+I;       // OK só quando TODOS estão em dia
   return (c.vencida?P('vencida',`${c.vencida} vencida(s)`):'')+(c.proxima?P('proxima',`${c.proxima} em 30d`):'')
-        +(c.emdia?P('emdia',`${c.emdia} em dia`):'')+(c.sem?P('sem',`${c.sem} sem data`):'');
+        +(c.emdia?P('emdia',`${c.emdia} em dia`):'')+(c.sem?P('sem',`${c.sem} sem data`):'')+I;
 }
 function renderTree(d){
   const g=group(d); $('#treeCount').textContent=`${Object.keys(g).length} cliente(s)`;
   $('#tree').innerHTML = Object.entries(g).map(([cli,o])=>{ const all=Object.values(o.u).flat();
     return `<details open><summary><b>${esc(cli)}</b><span class="badge mono">${[...o.cnpj].filter(Boolean).map(esc).join(' · ')}</span><div class="spacer"></div>${stSummary(all)}<span class="badge">${Object.keys(o.u).length} unid. · ${all.length} equip.</span></summary>
     ${Object.entries(o.u).map(([u,l])=>`<details class="unit"><summary>▸ <b>${esc(u)}</b><div class="spacer"></div>${stSummary(l)}<span class="badge">${l.length} equip.</span></summary><div class="eqs">
-      ${l.map(r=>`<div class="eq${pendentes.has(r.ID)?' salvando':''}" data-id="${esc(r.ID)}"><div style="display:flex;justify-content:space-between;gap:6px"><b>${esc(r.EQUIPAMENTO)}</b>${pill(status(r))}</div><span style="color:var(--muted)">${esc(r.CATEGORIA)} · <span class="mono">${esc(r.SERIAL)}</span></span><br><span style="color:var(--muted)">Próx.: ${br(r['PROX.'])} · ${esc(r['RESPONSAVÉL']||'—')}</span></div>`).join('')}
+      ${l.map(r=>`<div class="eq${pendentes.has(r.ID)?' salvando':''}${ativo(r)?'':' inativo'}" data-id="${esc(r.ID)}"${ativo(r)?'':' title="Equipamento inativo"'}><div style="display:flex;justify-content:space-between;gap:6px"><b>${esc(r.EQUIPAMENTO)}</b><span class="eq-pills">${sitPill(r)}${pill(status(r))}</span></div><span style="color:var(--muted)">${esc(r.CATEGORIA)} · <span class="mono">${esc(r.SERIAL)}</span></span><br><span style="color:var(--muted)">Próx.: ${br(r['PROX.'])} · ${esc(r['RESPONSAVÉL']||'—')}</span></div>`).join('')}
     </div></details>`).join('')}</details>`; }).join('') || '<div class="card">Nenhum resultado.</div>';
   $('#tree').querySelectorAll('.eq').forEach(el=>el.onclick=()=>openForm(rows.find(r=>r.ID===el.dataset.id)));
 }
-function sorted(d){ const {k,d:dir}=state.sort; return [...d].sort((a,b)=>String(a[k]??'').localeCompare(String(b[k]??''),'pt',{numeric:true})*dir); }
+function sorted(d){ const {k,d:dir}=state.sort, g=r=>k==='_sit'?SIT[sitOf(r)]:k==='_status'?ST[status(r)]:r[k]; return [...d].sort((a,b)=>String(g(a)??'').localeCompare(String(g(b)??''),'pt',{numeric:true})*dir); }
 function renderTable(d){
   $('#rowCount').textContent=`${d.length} de ${rows.length}`;
-  $('#table').innerHTML = `<thead><tr>${TABLE_COLS.map(c=>`<th data-k="${c}">${c}${state.sort.k===c?(state.sort.d>0?' ↑':' ↓'):''}</th>`).join('')}<th>Status</th><th></th></tr></thead><tbody>
-  ${sorted(d).map(r=>`<tr data-id="${esc(r.ID)}"${pendentes.has(r.ID)?' class="salvando"':''}>${TABLE_COLS.map(c=>`<td class="${['SERIAL','CD PAT'].includes(c)?'mono':''}">${DATE_COLS.includes(c)?br(r[c]):c==='UNIDADE'?`${esc(r[c]||'—')}${r.CNPJ?`<small class="cnpj-sub mono">CNPJ ${esc(r.CNPJ)}</small>`:''}`:esc(r[c]||'—')}</td>`).join('')}<td>${pill(status(r))}</td><td><button class="btn sm" data-e="${esc(r.ID)}">Editar</button></td></tr>`).join('')}</tbody>`;
+  const seta = k => state.sort.k===k?(state.sort.d>0?' ↑':' ↓'):'';
+  $('#table').innerHTML = `<thead><tr>${TABLE_COLS.map(c=>`<th data-k="${c}">${c}${seta(c)}</th>`).join('')}<th data-k="_status">Status${seta('_status')}</th><th data-k="_sit">Situação${seta('_sit')}</th><th></th></tr></thead><tbody>
+  ${sorted(d).map(r=>`<tr data-id="${esc(r.ID)}" class="${pendentes.has(r.ID)?'salvando':''}${ativo(r)?'':' inativo'}">${TABLE_COLS.map(c=>`<td class="${['SERIAL','CD PAT'].includes(c)?'mono':''}">${DATE_COLS.includes(c)?br(r[c]):c==='UNIDADE'?`${esc(r[c]||'—')}${r.CNPJ?`<small class="cnpj-sub mono">CNPJ ${esc(r.CNPJ)}</small>`:''}`:esc(r[c]||'—')}</td>`).join('')}<td>${pill(status(r))}</td><td><span class="pill st-${sitOf(r)}">${SIT[sitOf(r)]}</span></td><td><button class="btn sm" data-e="${esc(r.ID)}">Editar</button></td></tr>`).join('')}</tbody>`;
   $('#table').querySelectorAll('th[data-k]').forEach(th=>th.onclick=()=>{ state.sort={k:th.dataset.k,d:state.sort.k===th.dataset.k?-state.sort.d:1}; render(); });
   $('#table').querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>openForm(rows.find(r=>r.ID===b.dataset.e)));
 }
@@ -782,10 +851,24 @@ function renderTable(d){
 /* ======================= CRUD ======================= */
 function openForm(r, valores){
   if(r && pendentes.has(r.ID)){ toast('Este registro ainda está sendo salvo. Aguarde um instante.'); return; }
-  current = r||null; $('#fTitle').textContent = r?`Editar · ${r.EQUIPAMENTO}`:'Novo equipamento';
+  current = r||null;
   const base = valores || r || {CLIENTE:single('CLIENTE'),UNIDADE:single('UNIDADE'),REGIÃO:single('REGIÃO')};
-  $('#fBody').innerHTML = COLS.map(c=>`<div class="field"><label>${c}</label><input name="${c}" ${DATE_COLS.includes(c)?'type="date"':''} list="dl-${norm(c).replace(/\W/g,'')}" value="${esc(base[c]??'')}" ${['CLIENTE','UNIDADE','EQUIPAMENTO'].includes(c)?'required':''}></div>`).join('')
-    + ["CLIENTE","UNIDADE","CATEGORIA","RESPONSAVÉL","REGIÃO","EQUIPAMENTO"].map(c=>`<datalist id="dl-${norm(c).replace(/\W/g,'')}">${uniq(c).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`).join('');
+  const sitIni = r ? (ativo(r) ? 'ATIVO' : 'INATIVO') : 'ATIVO';                 // situação gravada (para mostrar "alterado")
+  const sitVal = valores ? (isInativo(valores[SIT_KEY]) ? 'INATIVO' : 'ATIVO') : sitIni;
+  /* Cliente vem antes de Unidade no formulário (a busca de unidades usa o cliente escolhido) */
+  const ORDEM = COLS.filter(c=>c!=='CLIENTE').flatMap(c=>c==='UNIDADE'?['CLIENTE','UNIDADE']:[c]);
+  const campo = c => CBX_FIELDS.includes(c)
+    ? `<div class="field cbx" data-k="${c}"><label for="f-${c}">${c}</label><div class="cbx-wrap"><input id="f-${c}" name="${c}" value="${esc(base[c]??'')}" required autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="cbx-${c}" placeholder="Digite para buscar…"><span class="cbx-ico" aria-hidden="true">⌕</span><div class="cbx-list" id="cbx-${c}" role="listbox"></div></div><small class="cbx-hint" aria-live="polite"></small></div>`
+    : `<div class="field"><label>${c}</label><input name="${c}" ${DATE_COLS.includes(c)?'type="date"':''} list="dl-${norm(c).replace(/\W/g,'')}" value="${esc(base[c]??'')}" ${c==='EQUIPAMENTO'?'required':''}></div>`;
+  $('#fBody').innerHTML =
+      `<div class="sit-bar" id="sitBar"><input type="hidden" name="${esc(SIT_KEY)}" id="fSitVal" value="${sitVal}" data-ini="${sitIni}">
+         <div class="sit-info"><span class="sit-lbl">Situação</span><span id="fSitPill"></span><small id="fSitTxt"></small></div>
+         <button type="button" class="btn sm sit-btn" id="fSitBtn"></button></div>`
+    + ORDEM.map(campo).join('')
+    + ["CATEGORIA","RESPONSAVÉL","REGIÃO","EQUIPAMENTO"].map(c=>`<datalist id="dl-${norm(c).replace(/\W/g,'')}">${uniq(c).map(v=>`<option value="${esc(v)}">`).join('')}</datalist>`).join('');
+  $('#fSitBtn').onclick = ()=>{ const h=$('#fSitVal'); h.value = isInativo(h.value) ? 'ATIVO' : 'INATIVO'; desenharSit(); };
+  desenharSit();
+  ligarBuscaInteligente();
   const prev=$('#fBody [name="PREV. ATUAL"]'), prox=$('#fBody [name="PROX."]'), cat=$('#fBody [name="CATEGORIA"]');
   prox.readOnly=true; prox.tabIndex=-1; prox.title='Calculada automaticamente a partir da preventiva atual e da categoria (regra da planilha)';
   prox.style.opacity='.8'; prox.style.cursor='not-allowed';
@@ -793,6 +876,144 @@ function openForm(r, valores){
   ['input','change'].forEach(ev=>{ prev.addEventListener(ev,recalc); cat.addEventListener(ev,recalc); });
   recalc();
   $('#mForm').classList.add('open');
+}
+
+/* ---- Botão Ativar / Inativar (dentro do formulário; gravado ao clicar em Salvar) ---- */
+function desenharSit(){
+  const h=$('#fSitVal'), off=isInativo(h.value), mudou=h.value!==h.dataset.ini, btn=$('#fSitBtn'), txt=$('#fSitTxt');
+  $('#sitBar').classList.toggle('off',off);
+  $('#fSitPill').innerHTML = `<span class="pill st-${off?'inativo':'ativo'}">${off?'Inativo':'Ativo'}</span>`;
+  btn.textContent = off ? '✓ Reativar equipamento' : '⏻ Inativar equipamento';
+  btn.className = 'btn sm sit-btn ' + (off?'to-on':'to-off');
+  btn.title = off ? 'Volta a considerar o equipamento como ativo' : 'Marca o equipamento como inativo (fora de operação). O cadastro e o histórico são mantidos.';
+  btn.setAttribute('aria-pressed', String(off));
+  txt.className = '';
+  if(!SIT_OK){ txt.className='warn'; txt.textContent='A planilha ainda não tem a coluna SITUAÇÃO — inclua-a no cabeçalho para que a situação seja gravada.'; }
+  else if(mudou){ txt.textContent = off ? 'Será inativado ao clicar em Salvar.' : 'Será reativado ao clicar em Salvar.'; }
+  else txt.textContent = off ? 'Fora de operação · aparece marcado como Inativo no painel, na tabela, no Excel e no PDF.' : '';
+  const nome = current ? `Editar · ${esc(current.EQUIPAMENTO)}` : 'Novo equipamento';
+  $('#fTitle').innerHTML = nome + (off ? '<span class="pill st-inativo">Inativo</span>' : '');
+}
+
+/* ---- Busca inteligente nos campos CLIENTE e UNIDADE ----
+   • ignora acentos e maiúsculas; aceita várias palavras em qualquer ordem ("mateus hosp")
+   • procura também pelo CNPJ (com ou sem pontuação) e, na unidade, pelo nome do cliente
+   • unidades do cliente escolhido aparecem primeiro; as de outros clientes, em seguida
+   • ao escolher, preenche CNPJ e REGIÃO quando estiverem vazios e forem únicos
+   • ↑ ↓ para navegar, Enter escolhe, Esc fecha; texto livre continua valendo para cadastros novos */
+const CBX_FIELDS = ['CLIENTE','UNIDADE'];
+const fCampo = n => document.querySelector(`#fBody [name="${CSS.escape(n)}"]`);
+const soDig = s => String(s??'').replace(/\D/g,'');
+function destacar(text, q){
+  const toks = norm(q).split(/\s+/).filter(Boolean); if(!toks.length) return esc(text);
+  const chars=[...String(text)], map=[]; let n='';
+  chars.forEach((c,i)=>{ const x=c.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase(); for(const _ of x) map.push(i); n+=x; });
+  const on=new Array(chars.length).fill(false);
+  toks.forEach(t=>{ let p=n.indexOf(t); while(p>=0){ for(let j=p;j<p+t.length;j++) on[map[j]]=true; p=n.indexOf(t,p+t.length); } });
+  let out='', aberto=false;
+  chars.forEach((c,i)=>{ if(on[i]!==aberto){ out+=on[i]?'<mark>':'</mark>'; aberto=on[i]; } out+=esc(c); });
+  return out+(aberto?'</mark>':'');
+}
+/* Pontuação: palavra no nome (início do nome 4, início de palavra 3, meio 2); só no complemento 0,5; ausente = descarta */
+function pontuar(nome, extra, q){
+  const toks=norm(q).split(/\s+/).filter(Boolean); if(!toks.length) return 1;
+  const n=norm(nome), x=norm(extra), xd=soDig(extra); let s=0;
+  for(const t of toks){
+    const i=n.indexOf(t);
+    if(i===0) s+=4; else if(i>0) s+= /[^a-z0-9]/.test(n[i-1]) ? 3 : 2;
+    else if(x.includes(t) || (soDig(t).length>=3 && soDig(t)===t.replace(/[.\-\/]/g,'') && xd.includes(soDig(t)))) s+=.5;
+    else if(t.length>=4 && quase(t, n)) s+=1;                       // erro de digitação ("mateus" → MATHEUS)
+    else return 0;
+  }
+  return s;
+}
+/* Tolerância a erro de digitação: alguma palavra do nome (ou o seu início) a até 1 letra de distância (2 para 7+ letras) */
+function lev(a,b){ const m=a.length,n=b.length; if(Math.abs(m-n)>2) return 9; let p=[...Array(n+1).keys()];
+  for(let i=1;i<=m;i++){ const c=[i]; for(let j=1;j<=n;j++) c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1)); p=c; } return p[n]; }
+function quase(t, nome){ const lim=t.length>=7?2:1;
+  return nome.split(/[^a-z0-9]+/).some(w=>w.length>=3 && (lev(t,w)<=lim || (w.length>t.length && lev(t,w.slice(0,t.length))<=lim) || lev(t,w.slice(0,t.length+1))<=lim)); }
+function opcoesCbx(k, q){
+  const ag=new Map();
+  if(k==='CLIENTE'){
+    rows.forEach(r=>{ const v=String(r.CLIENTE??'').trim(); if(!v) return;
+      const o=ag.get(v) || ag.set(v,{v,n:0,un:new Set(),cnpj:new Set()}).get(v);
+      o.n++; if(r.UNIDADE) o.un.add(String(r.UNIDADE).trim()); if(String(r.CNPJ??'').trim()) o.cnpj.add(String(r.CNPJ).trim()); });
+    return [...ag.values()].map(o=>{ const cn=[...o.cnpj];
+      return {v:o.v, grp:'', sub:`${cn.length?'CNPJ '+cn.slice(0,2).join(' · ')+(cn.length>2?` +${cn.length-2}`:''):'CNPJ não informado'} · ${o.un.size} unid. · ${o.n} equip.`,
+              s:pontuar(o.v, cn.join(' ')+' '+[...o.un].join(' '), q)}; })
+      .filter(o=>o.s>0).sort((a,b)=>b.s-a.s||cmpPt(a.v,b.v)).slice(0,60);
+  }
+  const cli=(fCampo('CLIENTE')?.value||'').trim(), ncli=norm(cli);
+  rows.forEach(r=>{ const v=String(r.UNIDADE??'').trim(); if(!v) return; const c=String(r.CLIENTE??'').trim(), key=v+'\u0001'+c;
+    const o=ag.get(key) || ag.set(key,{v,cli:c,n:0,ina:0,cnpj:new Set()}).get(key);
+    o.n++; if(!ativo(r)) o.ina++; if(String(r.CNPJ??'').trim()) o.cnpj.add(String(r.CNPJ).trim()); });
+  let L=[...ag.values()].map(o=>{ const meu = !!ncli && norm(o.cli)===ncli, cn=[...o.cnpj];
+    return {v:o.v, cli:o.cli, meu, grp: ncli ? (meu?'Unidades deste cliente':'Outros clientes') : '',
+      sub:`${meu?'':(o.cli||'sem cliente')+' · '}${cn.length?'CNPJ '+cn.join(' · ')+' · ':''}${o.n} equip.${o.ina?` (${o.ina} inativo${o.ina>1?'s':''})`:''}`,
+      s:pontuar(o.v, o.cli+' '+cn.join(' '), q)}; }).filter(o=>o.s>0);
+  if(ncli && !norm(q) && L.some(o=>o.meu)) L=L.filter(o=>o.meu);           // campo vazio: só as do cliente escolhido
+  return L.sort((a,b)=>(b.meu-a.meu)||(b.s-a.s)||cmpPt(a.v,b.v)).slice(0,60);
+}
+/* Preenche CNPJ e REGIÃO (somente se estiverem vazios e o valor for único na base) */
+function autoPreencher(){
+  const cli=fCampo('CLIENTE').value.trim(), uni=fCampo('UNIDADE').value.trim(); if(!cli) return;
+  const base=rows.filter(r=>norm(r.CLIENTE)===norm(cli) && (!uni || norm(r.UNIDADE)===norm(uni)));
+  const unico = k => { const s=[...new Set(base.map(r=>String(r[k]??'').trim()).filter(Boolean))]; return s.length===1 ? s[0] : ''; };
+  ['CNPJ','REGIÃO'].forEach(k=>{ const el=fCampo(k), v=unico(k); if(el && !el.value.trim() && v){ el.value=v; el.classList.add('auto'); setTimeout(()=>el.classList.remove('auto'),1600); } });
+}
+/* Avisos abaixo dos campos: cliente novo, unidade nova, unidade que pertence a outro cliente */
+function avisosCbx(){
+  const ec=fCampo('CLIENTE'), eu=fCampo('UNIDADE'); if(!ec||!eu) return;
+  const cli=ec.value.trim(), uni=eu.value.trim(), hc=ec.closest('.field').querySelector('.cbx-hint'), hu=eu.closest('.field').querySelector('.cbx-hint');
+  const set=(h,cls,t)=>{ h.className='cbx-hint'+(cls?' '+cls:''); h.textContent=t; };
+  const doCli=rows.filter(r=>norm(r.CLIENTE)===norm(cli));
+  if(!cli) set(hc,'',''); else if(!doCli.length) set(hc,'new','Cliente novo — será cadastrado ao salvar.');
+  else set(hc,'',`${new Set(doCli.map(r=>norm(r.UNIDADE))).size} unidade(s) · ${doCli.length} equipamento(s) cadastrados.`);
+  if(!uni){ set(hu,'',''); return; }
+  const mesmas=rows.filter(r=>norm(r.UNIDADE)===norm(uni));
+  if(mesmas.some(r=>norm(r.CLIENTE)===norm(cli))) set(hu,'',`${mesmas.filter(r=>norm(r.CLIENTE)===norm(cli)).length} equipamento(s) nesta unidade.`);
+  else if(mesmas.length){ const outros=[...new Set(mesmas.map(r=>r.CLIENTE||'sem cliente'))]; set(hu,'warn',`Atenção: esta unidade está cadastrada em ${outros.length>1?'outros clientes':'outro cliente'}: ${outros.slice(0,2).join(' · ')}${outros.length>2?'…':''}.`); }
+  else set(hu,'new', cli ? 'Unidade nova para este cliente — será cadastrada ao salvar.' : 'Unidade nova — será cadastrada ao salvar.');
+}
+function ligarBuscaInteligente(){
+  document.querySelectorAll('#fBody .cbx').forEach(box=>{
+    const k=box.dataset.k, inp=box.querySelector('input'), list=box.querySelector('.cbx-list'); let itens=[], idx=-1;
+    const fechar=()=>{ list.classList.remove('on'); inp.setAttribute('aria-expanded','false'); inp.removeAttribute('aria-activedescendant'); idx=-1; };
+    function desenhar(){
+      const q=inp.value, atual=norm(q); let grp=null, html='';
+      itens.forEach((o,i)=>{
+        if(o.grp && o.grp!==grp){ grp=o.grp; html+=`<div class="cbx-grp">${esc(grp)}</div>`; }
+        const cur = norm(o.v)===atual && (k!=='UNIDADE' || o.meu || !o.grp);
+        html+=`<div class="cbx-it${i===idx?' act':''}${cur?' cur':''}" id="cbx-${k}-${i}" role="option" aria-selected="${i===idx}" data-i="${i}"><b>${destacar(o.v,q)}</b><small>${esc(o.sub)}</small></div>`;
+      });
+      const existe = itens.some(o=>norm(o.v)===atual && (k!=='UNIDADE' || o.meu || !o.grp));
+      if(!itens.length) html+=`<div class="cbx-empty">Nenhum${k==='CLIENTE'?' cliente':'a unidade'} encontrad${k==='CLIENTE'?'o':'a'} com “${esc(q)}”.</div>`;
+      if(atual && !existe) html+=`<div class="cbx-new">↵ Manter “${esc(q.trim())}” como ${k==='CLIENTE'?'novo cliente':'nova unidade'}</div>`;
+      list.innerHTML=html; list.classList.toggle('on', !!html); inp.setAttribute('aria-expanded', String(!!html));
+      if(idx>=0){ inp.setAttribute('aria-activedescendant',`cbx-${k}-${idx}`); list.querySelector('.act')?.scrollIntoView({block:'nearest'}); }
+    }
+    const abrir=()=>{ itens=opcoesCbx(k, inp.value); idx=-1; list.classList.toggle('dir', box.getBoundingClientRect().left > innerWidth/2); desenhar(); };
+    function escolher(o){
+      inp.value=o.v;
+      if(k==='UNIDADE' && o.cli && !fCampo('CLIENTE').value.trim()) fCampo('CLIENTE').value=o.cli;   // unidade escolhida sem cliente → completa o cliente
+      fechar(); autoPreencher(); avisosCbx();
+      if(k==='CLIENTE'){ const u=fCampo('UNIDADE'); if(u && !u.value.trim()) setTimeout(()=>u.focus(),0); }
+    }
+    inp.addEventListener('focus',abrir);
+    inp.addEventListener('click',()=>{ if(!list.classList.contains('on')) abrir(); });
+    inp.addEventListener('input',()=>{ abrir(); avisosCbx(); });
+    inp.addEventListener('blur',()=>setTimeout(()=>{ fechar(); autoPreencher(); avisosCbx(); },150));
+    inp.addEventListener('keydown',e=>{
+      const aberto=list.classList.contains('on');
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){ e.preventDefault(); if(!aberto){ abrir(); } if(!itens.length) return;
+        idx = e.key==='ArrowDown' ? Math.min(idx+1,itens.length-1) : Math.max(idx-1,0); desenhar(); }
+      else if(e.key==='Enter' && aberto){ e.preventDefault(); if(idx>=0) escolher(itens[idx]); else { fechar(); autoPreencher(); avisosCbx(); } }
+      else if(e.key==='Escape' && aberto){ e.preventDefault(); e.stopPropagation(); fechar(); }
+      else if(e.key==='Tab') fechar();
+    });
+    list.addEventListener('mousedown',e=>{ e.preventDefault(); const el=e.target.closest('[data-i]'); if(el) escolher(itens[+el.dataset.i]); });
+  });
+  avisosCbx();
 }
 /* ---- Salvamento em segundo plano ----
    O modal fecha na hora e a tela já mostra o registro atualizado (marcado como "salvando"); o envio à planilha
@@ -812,7 +1033,7 @@ async function enviar(payload, tentativas){
   }
 }
 async function recarregarSilencioso(){
-  try{ rows = normalizar(await api('GET')); salvarCache(); buildFilters(); render(); }
+  try{ rows = normalizar(await api('GET')); detectarColunaSit(rows, LIVE); salvarCache(); buildFilters(); render(); }
   catch(e){ toast('Erro ao recarregar: '+e.message); }
 }
 async function saveForm(e){
@@ -886,35 +1107,36 @@ async function exportXlsx(){
 
   /* --- Aba 1: Resumo --- */
   const r1=wb.addWorksheet('Resumo',{views:[{showGridLines:false}],pageSetup:{orientation:'portrait',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0}});
-  r1.columns=[{width:34},{width:16},{width:14},{width:14},{width:14},{width:14},{width:14}];
-  title(r1,'Relatório de Patrimônio — Resumo',7);
+  r1.columns=[{width:34},{width:16},{width:14},{width:14},{width:14},{width:14},{width:14},{width:14}];
+  title(r1,'Relatório de Patrimônio — Resumo',8);
   let y=4; const sec=t=>{ const c=r1.getCell(y,1); c.value=t; c.font={name:'Arial',size:11,bold:true,color:{argb:INK}}; r1.getRow(y).height=20; y++; };
   sec('Filtros aplicados');
-  filterSummary().forEach(([k,v])=>{ const a=r1.getCell(y,1), b=r1.getCell(y,2); a.value=k; b.value=v; r1.mergeCells(y,2,y,7);
+  filterSummary().forEach(([k,v])=>{ const a=r1.getCell(y,1), b=r1.getCell(y,2); a.value=k; b.value=v; r1.mergeCells(y,2,y,8);
     a.font={...F,bold:true}; b.font=F; a.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFF0FDFA'}}; [a,b].forEach(c=>c.border=box); y++; });
   y++; sec('Indicadores');
   const c={vencida:0,proxima:0,emdia:0,sem:0}; d.forEach(r=>c[status(r)]++);
   const kStart=y+1;
   r1.getRow(y).values=['Indicador','Valor']; head(r1.getRow(y)); y++;
   const K=[['Equipamentos',d.length],['Clientes',new Set(d.map(r=>r.CLIENTE)).size],['Unidades',new Set(d.map(r=>r.CLIENTE+'|'+r.UNIDADE)).size],['Categorias',new Set(d.map(r=>r.CATEGORIA)).size],
-    ['Vencidas',c.vencida],['Vencem em 30 dias',c.proxima],['Em dia',c.emdia],['Sem data',c.sem]];
+    ['Vencidas',c.vencida],['Vencem em 30 dias',c.proxima],['Em dia',c.emdia],['Sem data',c.sem],   // ← posições usadas na fórmula de conformidade
+    ['Ativos',d.filter(ativo).length],['Inativos',d.filter(r=>!ativo(r)).length]];
   K.forEach(([k,v],i)=>{ const row=r1.getRow(y); row.values=[k,v]; row.eachCell(x=>{x.font=F;x.border=box; if(i%2) x.fill={type:'pattern',pattern:'solid',fgColor:{argb:ZEBRA}};}); row.getCell(2).alignment={horizontal:'center'}; y++; });
   const cf=r1.getRow(y); cf.values=['Conformidade (em dia + 30 dias)']; const cc=cf.getCell(2);
   cc.value={formula:`IF(B${kStart}=0,0,(B${kStart+5}+B${kStart+6})/B${kStart})`}; cc.numFmt='0.0%';
   cf.eachCell(x=>{x.font={...F,bold:true};x.border=box;}); cc.alignment={horizontal:'center'}; y+=2;
   sec('Por cliente');
-  const hr=r1.getRow(y); hr.values=['Cliente','Unidades','Equip.','Em dia','30 dias','Vencidas','Sem data']; head(hr); y++;
+  const hr=r1.getRow(y); hr.values=['Cliente','Unidades','Equip.','Em dia','30 dias','Vencidas','Sem data','Inativos']; head(hr); y++;
   const g=group(d), first=y;
   Object.entries(g).forEach(([cli,o],i)=>{ const all=Object.values(o.u).flat(), s={vencida:0,proxima:0,emdia:0,sem:0}; all.forEach(r=>s[status(r)]++);
-    const row=r1.getRow(y); row.values=[cli,Object.keys(o.u).length,all.length,s.emdia,s.proxima,s.vencida,s.sem];
+    const row=r1.getRow(y); row.values=[cli,Object.keys(o.u).length,all.length,s.emdia,s.proxima,s.vencida,s.sem,all.filter(r=>!ativo(r)).length];
     row.eachCell({includeEmpty:true},(x,n)=>{ x.font=n===6&&s.vencida?{...F,bold:true,color:{argb:STC.vencida[1]}}:F; x.border=box; if(n>1)x.alignment={horizontal:'center'}; if(i%2)x.fill={type:'pattern',pattern:'solid',fgColor:{argb:ZEBRA}}; }); y++; });
-  if(y>first){ const t=r1.getRow(y); t.getCell(1).value='TOTAL'; ['B','C','D','E','F','G'].forEach((L,i)=>t.getCell(i+2).value={formula:`SUM(${L}${first}:${L}${y-1})`});
-    t.eachCell(x=>{x.font={...F,bold:true};x.border={...box,top:{style:'medium',color:{argb:INK}}};x.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE2E8F0'}}; }); for(let n=2;n<=7;n++) t.getCell(n).alignment={horizontal:'center'}; }
+  if(y>first){ const t=r1.getRow(y); t.getCell(1).value='TOTAL'; ['B','C','D','E','F','G','H'].forEach((L,i)=>t.getCell(i+2).value={formula:`SUM(${L}${first}:${L}${y-1})`});
+    t.eachCell(x=>{x.font={...F,bold:true};x.border={...box,top:{style:'medium',color:{argb:INK}}};x.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE2E8F0'}}; }); for(let n=2;n<=8;n++) t.getCell(n).alignment={horizontal:'center'}; }
 
   /* --- Aba 2: Registros --- */
   const ws=wb.addWorksheet('Registros',{views:[{state:'frozen',ySplit:4,xSplit:2,showGridLines:false}],pageSetup:{orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'4:4'}});
-  const XC=["CLIENTE","CNPJ","UNIDADE","REGIÃO","CATEGORIA","EQUIPAMENTO","SERIAL","CD PAT","SETOR","TEC","RESPONSAVÉL","INSTALAÇÃO","PREV. ATUAL","PROX.","_dias","_status","LOCAÇÃO R$","TROCA DE LÂMP","TROCA DE PROB","TROCA REFER","TROCA DA LS","OBS"];
-  const LBL={_dias:'DIAS P/ PRÓX.',_status:'STATUS',"RESPONSAVÉL":'RESPONSÁVEL'};
+  const XC=["CLIENTE","CNPJ","UNIDADE","REGIÃO","CATEGORIA","EQUIPAMENTO","SERIAL","CD PAT","SETOR","TEC","RESPONSAVÉL","INSTALAÇÃO","PREV. ATUAL","PROX.","_dias","_status","_sit","LOCAÇÃO R$","TROCA DE LÂMP","TROCA DE PROB","TROCA REFER","TROCA DA LS","OBS"];
+  const LBL={_dias:'DIAS P/ PRÓX.',_status:'STATUS',_sit:'SITUAÇÃO',"RESPONSAVÉL":'RESPONSÁVEL'};
   const W={CLIENTE:38,UNIDADE:32,EQUIPAMENTO:24,OBS:40,CNPJ:20,CATEGORIA:18};
   ws.columns=XC.map(k=>({key:k,width:W[k]||(DATE_COLS.includes(k)?13:14)}));
   title(ws,'Relatório de Patrimônio — Equipamentos',XC.length);
@@ -922,7 +1144,7 @@ async function exportXlsx(){
   const h=ws.getRow(4); h.values=XC.map(k=>LBL[k]||k); h.height=28; head(h);
   d.forEach((r,i)=>{
     const st=status(r), row=ws.getRow(5+i);
-    row.values=XC.map(k=>{ if(k==='_dias') return days(r['PROX.']); if(k==='_status') return ST[st];
+    row.values=XC.map(k=>{ if(k==='_dias') return days(r['PROX.']); if(k==='_status') return ST[st]; if(k==='_sit') return SIT[sitOf(r)];
       if(DATE_COLS.includes(k)) return toDate(r[k]);
       const v=r[k]; if(k==='LOCAÇÃO R$'){ const n=Number(String(v).replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3})/g,'').replace(',','.')); return v!==''&&v!=null&&!isNaN(n)&&/\d/.test(String(v))?n:(v||null); }
       return v===''||v==null?null:v; });
@@ -933,6 +1155,8 @@ async function exportXlsx(){
       if(k==='LOCAÇÃO R$' && typeof x.value==='number') x.numFmt='"R$" #,##0.00;[Red]("R$" #,##0.00);"-"';
       if(k==='_status'){ x.fill={type:'pattern',pattern:'solid',fgColor:{argb:STC[st][0]}}; x.font={...F,bold:true,color:{argb:STC[st][1]}}; x.alignment={horizontal:'center'}; }
       if(k==='_dias' && st==='vencida') x.font={...F,bold:true,color:{argb:STC.vencida[1]}};
+      if(k==='_sit'){ x.alignment={horizontal:'center'}; x.font={...F,bold:true,color:{argb:ativo(r)?'FF0F766E':'FF475569'}}; if(!ativo(r)) x.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE2E8F0'}}; }
+      else if(!ativo(r) && k!=='_status' && !(k==='_dias' && st==='vencida')) x.font={...x.font, color:{argb:MUTED}, italic:true};   // linha inteira esmaecida
     });
   });
   ws.autoFilter={from:{row:4,column:1},to:{row:Math.max(4,4+d.length),column:XC.length}};
@@ -973,8 +1197,8 @@ function buildPdf(){
   { const fls=doc.splitTextToSize('FILTROS APLICADOS: '+(fl.join('  ·  ')||'Nenhum (visão completa)'),W-28).slice(0,3); doc.text(fls,14,y); y+=(fls.length-1)*3.8; }
   // KPIs
   y+=6; const c={vencida:0,proxima:0,emdia:0,sem:0}; d.forEach(r=>c[status(r)]++); const n=d.length||1;
-  const K=[['Equipamentos',d.length,C.brand],['Clientes',new Set(d.map(r=>r.CLIENTE)).size,[14,165,233]],['Unidades',new Set(d.map(r=>r.CLIENTE+r.UNIDADE)).size,[99,102,241]],['Conformidade',Math.round((c.emdia+c.proxima)/n*100)+'%',[34,197,94]],['Vencidas',c.vencida,[239,68,68]],['Vencem em 30d',c.proxima,[245,158,11]]];
-  const bw=(W-28-5*4)/6;
+  const K=[['Equipamentos',d.length,C.brand],['Clientes',new Set(d.map(r=>r.CLIENTE)).size,[14,165,233]],['Unidades',new Set(d.map(r=>r.CLIENTE+r.UNIDADE)).size,[99,102,241]],['Conformidade',Math.round((c.emdia+c.proxima)/n*100)+'%',[34,197,94]],['Vencidas',c.vencida,[239,68,68]],['Vencem em 30d',c.proxima,[245,158,11]],['Inativos',d.filter(r=>!ativo(r)).length,[148,163,184]]];
+  const bw=(W-28-(K.length-1)*4)/K.length;
   K.forEach(([l,v,col],i)=>{ const x=14+i*(bw+4); doc.setDrawColor(...C.line); doc.setFillColor(248,250,252); doc.roundedRect(x,y,bw,20,2,2,'FD'); doc.setFillColor(...col); doc.rect(x,y+3,1.2,14,'F');
     doc.setTextColor(...C.muted); doc.setFontSize(7.5); doc.text(l.toUpperCase(),x+5,y+7); doc.setTextColor(...C.ink); doc.setFont('helvetica','bold'); doc.setFontSize(15); doc.text(String(v),x+5,y+16); doc.setFont('helvetica','normal'); });
   // Insights
@@ -982,17 +1206,21 @@ function buildPdf(){
   insightsList(d).slice(0,6).forEach(t=>{ y+=5.2; doc.text('•  '+t.replace(/<[^>]+>/g,''),16,y,{maxWidth:W-32}); });
   // Resumo por cliente/unidade
   y+=8; const g=group(d); const sumRows=[];
-  Object.entries(g).forEach(([cli,o])=>Object.entries(o.u).forEach(([u,l])=>{ const s={vencida:0,proxima:0,emdia:0,sem:0}; l.forEach(r=>s[status(r)]++); sumRows.push([cli,[...o.cnpj].filter(Boolean).join(', '),u,l.length,s.emdia,s.proxima,s.vencida,s.sem]); }));
-  doc.autoTable({startY:y,head:[['Cliente','CNPJ','Unidade','Equip.','Em dia','30 dias','Vencidas','Sem data']],body:sumRows,theme:'grid',
-    headStyles:{fillColor:C.ink,fontSize:8},styles:{fontSize:8,cellPadding:2,lineColor:C.line},columnStyles:{3:{halign:'center'},4:{halign:'center'},5:{halign:'center'},6:{halign:'center',textColor:[185,28,28]},7:{halign:'center'}},margin:{left:14,right:14}});
+  Object.entries(g).forEach(([cli,o])=>Object.entries(o.u).forEach(([u,l])=>{ const s={vencida:0,proxima:0,emdia:0,sem:0}; l.forEach(r=>s[status(r)]++); sumRows.push([cli,[...o.cnpj].filter(Boolean).join(', '),u,l.length,s.emdia,s.proxima,s.vencida,s.sem,l.filter(r=>!ativo(r)).length]); }));
+  doc.autoTable({startY:y,head:[['Cliente','CNPJ','Unidade','Equip.','Em dia','30 dias','Vencidas','Sem data','Inativos']],body:sumRows,theme:'grid',
+    headStyles:{fillColor:C.ink,fontSize:8},styles:{fontSize:8,cellPadding:2,lineColor:C.line},columnStyles:{3:{halign:'center'},4:{halign:'center'},5:{halign:'center'},6:{halign:'center',textColor:[185,28,28]},7:{halign:'center'},8:{halign:'center',textColor:[71,85,105]}},margin:{left:14,right:14}});
   // Detalhamento agrupado
   Object.entries(g).forEach(([cli,o])=>Object.entries(o.u).forEach(([u,l])=>{
     let sy=doc.lastAutoTable.finalY+9; if(sy>H-40){ doc.addPage(); sy=20; }
-    doc.setFillColor(240,253,250); doc.rect(14,sy-5,W-28,8,'F'); doc.setTextColor(...C.ink); doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.text(`${cli}  ›  ${u}`,16,sy); doc.setFont('helvetica','normal');
-    doc.autoTable({startY:sy+4,head:[['Categoria','Equipamento','Serial','Patrim.','Instalação','Últ. prev.','Próx. prev.','Dias','Responsável','Status']],
-      body:l.map(r=>[r.CATEGORIA,r.EQUIPAMENTO,r.SERIAL,r['CD PAT'],br(r['INSTALAÇÃO']),br(r['PREV. ATUAL']),br(r['PROX.']),days(r['PROX.'])??'—',r['RESPONSAVÉL']||'—',ST[status(r)]]),
+    doc.setFillColor(240,253,250); doc.rect(14,sy-5,W-28,8,'F'); doc.setTextColor(...C.ink); doc.setFont('helvetica','bold'); doc.setFontSize(9.5); { const ni=l.filter(r=>!ativo(r)).length; doc.text(`${cli}  ›  ${u}${ni?`   (${ni} inativo${ni>1?'s':''})`:''}`,16,sy); } doc.setFont('helvetica','normal');
+    doc.autoTable({startY:sy+4,head:[['Categoria','Equipamento','Serial','Patrim.','Instalação','Últ. prev.','Próx. prev.','Dias','Responsável','Status','Situação']],
+      body:l.map(r=>[r.CATEGORIA,r.EQUIPAMENTO,r.SERIAL,r['CD PAT'],br(r['INSTALAÇÃO']),br(r['PREV. ATUAL']),br(r['PROX.']),days(r['PROX.'])??'—',r['RESPONSAVÉL']||'—',ST[status(r)],SIT[sitOf(r)]]),
       theme:'striped',headStyles:{fillColor:[30,41,59],fontSize:7.8},styles:{fontSize:7.8,cellPadding:1.8},alternateRowStyles:{fillColor:[248,250,252]},margin:{left:14,right:14,top:20},
-      didParseCell:h=>{ if(h.section==='body'&&h.column.index===9){ const v=h.cell.raw; h.cell.styles.fontStyle='bold'; h.cell.styles.textColor= v===ST.vencida?[185,28,28]:v===ST.proxima?[180,83,9]:v===ST.emdia?[21,128,61]:[100,116,139]; } }});
+      didParseCell:h=>{ if(h.section!=='body') return;
+        const inat = h.row.raw[10]===SIT.inativo;
+        if(h.column.index===9){ const v=h.cell.raw; h.cell.styles.fontStyle='bold'; h.cell.styles.textColor= v===ST.vencida?[185,28,28]:v===ST.proxima?[180,83,9]:v===ST.emdia?[21,128,61]:[100,116,139]; }
+        else if(h.column.index===10){ h.cell.styles.fontStyle='bold'; h.cell.styles.textColor= inat?[71,85,105]:[15,118,110]; if(inat) h.cell.styles.fillColor=[226,232,240]; }
+        else if(inat){ h.cell.styles.textColor=[148,163,184]; h.cell.styles.fontStyle='italic'; } }});
   }));
   // Rodapé
   const pages=doc.getNumberOfPages();
