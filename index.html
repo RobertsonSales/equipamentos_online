@@ -371,6 +371,44 @@ tr.inativo td:first-child{box-shadow:inset 3px 0 0 #94a3b8}
 .cbx-hint.new{color:#5eead4}
 .field input.auto{border-color:var(--brand);box-shadow:0 0 0 3px #14b8a633;transition:box-shadow .6s}
 @media (max-width:600px){ .cbx-wrap input{font-size:16px} .cbx-list{max-height:45vh} .sit-bar{flex-direction:column;align-items:stretch} .sit-btn{justify-content:center} }
+/* Relatório de instalações */
+.filters .ir-entry{display:flex;flex-direction:column;justify-content:end;gap:5px}
+.filters .ir-entry .btn{width:100%;text-align:left}
+#installReport{width:min(1260px,calc(100% - 28px));max-width:none;max-height:calc(100% - 28px);padding:0;border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--text);box-shadow:var(--shadow);overflow:hidden}
+#installReport::backdrop{background:rgba(6,11,22,.8);backdrop-filter:blur(4px)}
+#installReport [hidden]{display:none!important}
+.ir-shell{display:flex;flex-direction:column;max-height:calc(100dvh - 30px)}
+#installReport .ir-head{position:static;z-index:auto;background:var(--panel);padding:14px 22px;justify-content:space-between}
+.ir-eyebrow{font-size:10px;letter-spacing:.14em;font-weight:800;color:var(--brand,#2dd4bf)}
+.ir-head h2{margin:2px 0 0;font-size:clamp(18px,3vw,25px);line-height:1.2}
+.ir-scroll{overflow:auto;overscroll-behavior:contain;padding:16px 22px 22px}
+.ir-controls{display:flex;align-items:end;gap:10px 14px;flex-wrap:wrap;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.ir-controls label{font-size:12px;font-weight:700}
+.ir-controls input[type=date]{display:block;width:100%;margin-top:4px;padding:7px 8px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--text);color-scheme:dark}
+.ir-controls .ir-check{display:flex;align-items:center;gap:5px;min-height:33px}
+.ir-presets{display:flex;gap:5px;flex-wrap:wrap}
+.ir-help,.ir-state,.ir-context{color:var(--muted);font-size:12px}
+.ir-help{flex-basis:100%;margin:0}
+.ir-state{margin:12px 0 6px}.ir-state.error{color:#fda4af}
+.ir-context{margin-bottom:12px}.ir-context dl,.ir-details dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:8px;margin:8px 0 0}.ir-context dt,.ir-details dt{font-weight:800}.ir-context dd,.ir-details dd{margin:2px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.ir-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:8px;margin:12px 0}
+.ir-card{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);min-width:0}
+.ir-card span{display:block;font-size:11px;color:var(--muted)}.ir-card strong{display:block;font-weight:800;font-size:clamp(16px,2vw,23px);color:var(--text);overflow-wrap:anywhere}
+.ir-breakdowns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:8px;margin:12px 0}
+.ir-breakdowns details{border:1px solid var(--line);border-radius:10px;padding:9px 11px;background:var(--bg);min-width:0}
+#installReport summary{cursor:pointer;font-weight:700}
+.ir-breakdowns .ir-tablewrap{margin-top:7px;max-height:225px;overflow:auto}
+.ir-breakdowns table{min-width:0}.ir-breakdowns td:last-child,.ir-breakdowns th:last-child{text-align:right}
+.ir-records h3{margin:18px 0 8px}.ir-tablewrap{overflow:auto;border:1px solid var(--line);border-radius:10px}
+#installReport table{width:100%;border-collapse:collapse;margin:0;font-size:12px}
+#irTable table{min-width:775px}#installReport th{background:var(--panel2);color:var(--muted);text-align:left}#installReport td,#installReport th{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;white-space:normal;position:static}
+#installReport td small{display:block;margin-top:2px;color:var(--muted);overflow-wrap:anywhere}
+.ir-detailbox{padding:10px 14px!important;background:var(--bg)}.ir-details dl{margin:0}.ir-details dt{color:var(--muted);font-size:11px}
+.ir-pager{margin-top:10px;display:flex;gap:10px;align-items:center;justify-content:flex-end;font-size:12px;color:var(--muted)}
+.ir-foot{padding:12px 22px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+#irExportStatus{margin-right:auto;font-size:12px;color:var(--muted)}#irExportStatus.error{color:#fda4af}
+#installReport button:disabled{opacity:.45;cursor:not-allowed}
+@media(max-width:600px){#installReport{width:calc(100% - 14px);max-height:calc(100% - 14px)}.ir-shell{max-height:calc(100dvh - 16px)}#installReport .ir-head,.ir-scroll,.ir-foot{padding-left:12px;padding-right:12px}.ir-controls label:not(.ir-check){flex:1 1 120px}}
 </style>
 </head>
 <body>
@@ -460,6 +498,31 @@ tr.inativo td:first-child{box-shadow:inset 3px 0 0 #94a3b8}
   <div class="hd"><h3 style="margin:0">Relatório do cenário filtrado</h3><div class="spacer"></div><button class="btn sm" onclick="downloadPdf()">⤓ Baixar</button>&nbsp;<button class="btn sm" onclick="closeM('mPdf')">✕</button></div>
   <iframe class="pdf" id="pdfFrame"></iframe>
 </div></div>
+
+<dialog id="installReport" aria-labelledby="irTitle"><div class="ir-shell">
+  <header class="ir-head"><div><div class="ir-eyebrow">GRUPO LABMEDIC · PATRIMÔNIO</div><h2 id="irTitle">Instalações no período</h2></div><button type="button" class="btn" id="irClose" aria-label="Fechar relatório">✕</button></header>
+  <div class="ir-scroll">
+    <section class="ir-controls" aria-label="Recorte do relatório">
+      <label>Instalação de <input id="irFrom" type="date" required autofocus></label>
+      <label>Instalação até <input id="irTo" type="date" required></label>
+      <div class="ir-presets" aria-label="Atalhos de período"><button type="button" class="btn sm" data-ir-period="month">Este mês</button><button type="button" class="btn sm" data-ir-period="30">Últimos 30 dias</button><button type="button" class="btn sm" data-ir-period="year">Este ano</button></div>
+      <label class="ir-check"><input type="checkbox" id="irScope" checked> Respeitar filtros e busca do painel</label>
+      <p class="ir-help">O período é inclusivo e usa a data de instalação, não as datas de próxima preventiva. A situação é a atual no cadastro.</p>
+    </section>
+    <p id="irState" role="status" class="ir-state"></p>
+    <details id="irContext" class="ir-context"><summary>Critérios e fonte dos dados</summary><dl id="irCriteria"></dl></details>
+    <div id="irResults" hidden>
+      <section class="ir-cards" id="irCards" aria-label="Indicadores"></section>
+      <section class="ir-breakdowns" id="irGroups" aria-label="Resumos de instalações"></section>
+      <section class="ir-records" aria-labelledby="irRecordsTitle">
+        <h3 id="irRecordsTitle">Equipamentos e clientes vinculados</h3>
+        <div class="ir-tablewrap" id="irTable" tabindex="0" role="region" aria-label="Tabela de equipamentos instalados"></div>
+        <div class="ir-pager" id="irPager"><button class="btn sm" type="button" id="irPrev">Anterior</button><span id="irPage" aria-live="polite"></span><button class="btn sm" type="button" id="irNext">Próxima</button></div>
+      </section>
+    </div>
+  </div>
+  <footer class="ir-foot"><span id="irExportStatus" role="status"></span><button class="btn" type="button" id="irPdf" disabled>↓ PDF (A4 horizontal)</button><button class="btn primary" type="button" id="irExcel" disabled>↓ Excel (.xlsx)</button></footer>
+</div></dialog>
 
 <div id="ver">v10.0 · 26/10/2026</div>
 <div class="loader" id="loader"><div class="spin"></div></div>
@@ -588,11 +651,11 @@ const single = k => { const a=sel(k); return a.length===1 ? a[0] : ''; };
 const optText = (k,v) => k==='_status' ? ST[v] : k==='_sit' ? SIT[v] : v;
 const isProprio = r => norm(r['CD PAT']) === 'proprio';
 /* Registro atende aos filtros ativos (opcionalmente ignorando um deles) */
-function matchF(r, skip){
+function matchF(r, skip, ignorePreventiveDates=false){
   for(const [k] of FILTERS){ if(k===skip) continue; const a=sel(k); if(a.length && !a.includes(valOf(r,k))) return false; }
   if(state.f._proprio && !isProprio(r)) return false;
-  if(skip!=='_de' && state.f._de && !(r['PROX.']>=state.f._de)) return false;
-  if(skip!=='_ate' && state.f._ate && !(r['PROX.'] && r['PROX.']<=state.f._ate)) return false;
+  if(!ignorePreventiveDates && skip!=='_de' && state.f._de && !(r['PROX.']>=state.f._de)) return false;
+  if(!ignorePreventiveDates && skip!=='_ate' && state.f._ate && !(r['PROX.'] && r['PROX.']<=state.f._ate)) return false;
   return true;
 }
 /* Opções = valores existentes considerando os DEMAIS filtros (cascata), com contagem.
@@ -652,7 +715,7 @@ function buildFilters(){
           <div class="fdd-list"></div>
         </div>
       </div>`).join('')
-      + `<div><label>Próx. preventiva de</label><input type="date" data-k="_de"></div><div><label>até</label><input type="date" data-k="_ate"></div>`;
+      + `<div><label>Próx. preventiva de</label><input type="date" data-k="_de"></div><div><label>até</label><input type="date" data-k="_ate"></div><div class="ir-entry"><label>Relatório por instalação</label><button type="button" class="btn" id="openInstallReport" aria-haspopup="dialog" aria-controls="installReport">▦ Instalações no período</button></div>`;
     box.dataset.ready='1';
 
     box.querySelectorAll('input[type=date]').forEach(el=>el.onchange=()=>{ state.f[el.dataset.k]=el.value; buildFilters(); render(); });
@@ -708,10 +771,10 @@ function parseQuery(q){
   });
   return {terms,fields};
 }
-function filtered(){
+function filtered({ignorePreventiveDates=false}={}){
   const {terms,fields}=parseQuery(state.q);
   return rows.filter(r=>{
-    if(!matchF(r)) return false;
+    if(!matchF(r,undefined,ignorePreventiveDates)) return false;
     for(const [k,v] of Object.entries(fields)){
       if(k==='_sit'){ if(!norm(SIT[sitOf(r)]).startsWith(v)) return false; continue; }   // "ativo" não casa com "inativo"
       const val = k==='_status' ? norm(status(r)+' '+ST[status(r)]) : norm(r[k]);
@@ -1433,5 +1496,192 @@ reload().finally(()=>HERO.pronto());
   document.addEventListener('visibilitychange',()=>{ if(!document.hidden && painelVisivel() && !aviso && Date.now()-ultimo>=LIMITE+AVISO*1000) voltar(); });
 })();
 </script>
+<script>
+/* ======================= RELATÓRIO DE INSTALAÇÕES ======================= */
+(()=>{
+  const qid=id=>document.getElementById(id), dlg=qid('installReport'), de=qid('irFrom'), ate=qid('irTo'), scope=qid('irScope');
+  const nf=new Intl.NumberFormat('pt-BR'), mon=new Intl.DateTimeFormat('pt-BR',{month:'short',year:'numeric',timeZone:'UTC'});
+  const DAY=86400000, PAGE=25, clean=v=>String(v??'').trim(), txt=(v,missing='—')=>clean(v)||missing;
+  const local=d=>`${String(d.getFullYear()).padStart(4,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  const tech=[['SETOR','Setor'],['TEC','Técnico (TEC)'],['TROCA DE LÂMP','Troca de lâmpada'],['TROCA DE PROB','Troca de probe'],['TROCA REFER','Troca de referência'],['TROCA DA LS','Troca da LS'],['OBS','Observações'],['ID','ID do registro']];
+  const dateFields=new Set(['INSTALAÇÃO','PREV. ATUAL','PROX.']);
+  const field=(r,k)=>dateFields.has(k)?(iso(r[k])?fmt(iso(r[k])):txt(r[k])):k.startsWith('TROCA ')?(iso(r[k])?fmt(iso(r[k])):txt(r[k])):k==='LOCAÇÃO R$'&&typeof r[k]==='number'?r[k].toLocaleString('pt-BR',{style:'currency',currency:'BRL'}):txt(r[k]);
+  const fmt=s=>s.split('-').reverse().join('/');
+  function iso(v){
+    if(v instanceof Date) return Number.isNaN(v.getTime())?'':local(v);
+    if(typeof v==='number' && Number.isInteger(v) && v>=61 && v<=2958465) return new Date(Date.UTC(1899,11,30)+v*DAY).toISOString().slice(0,10);
+    const s=clean(v), a=s.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|[T ]\d{2}:\d{2})/), b=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    const k=a?a.slice(1).join('-'):b?[b[3],b[2].padStart(2,'0'),b[1].padStart(2,'0')].join('-'):'';
+    const d=new Date(k+'T00:00:00Z');
+    return k && !k.startsWith('0000-') && Number.isFinite(+d) && d.toISOString().slice(0,10)===k?k:'';
+  }
+  function source(){return qid('mode').textContent.replace(/^\s*●\s*/, '').trim();}
+  function groupCounts(items,key,order){
+    const map=new Map();
+    items.forEach(i=>{const v=key(i);map.set(v,(map.get(v)||0)+1);});
+    return [...map].sort(order||((a,b)=>b[1]-a[1]||cmpPt(a[0],b[0])));
+  }
+  function snapshot(from,to){
+    const using=scope.checked, base=using?filtered({ignorePreventiveDates:true}):rows, all=[];
+    const clients=new Set(), units=new Set();
+    let missing=0, invalid=0, active=0, unlinked=0;
+    for(const r of base){
+      const date=iso(r['INSTALAÇÃO']);
+      if(!date){ if(clean(r['INSTALAÇÃO'])) invalid++; else missing++; continue; }
+      if(date<from||date>to) continue;
+      const client=clean(r.CLIENTE), unit=clean(r.UNIDADE);
+      if(client) clients.add(norm(client)); else unlinked++;
+      if(unit) units.add(JSON.stringify([norm(client),norm(unit)]));
+      const on=ativo(r); if(on) active++;
+      all.push({r,date,sit:SIT[on?'ativo':'inativo'],prev:ST[status(r)],client,unit});
+    }
+    all.sort((a,b)=>b.date.localeCompare(a.date)||cmpPt(a.client,b.client)||cmpPt(a.unit,b.unit)||cmpPt(a.r.EQUIPAMENTO??'',b.r.EQUIPAMENTO??''));
+    const byClient=new Map();
+    for(const i of all){const key=norm(i.client); if(!byClient.has(key)) byClient.set(key,i.client||'Não informado');}
+    const dims=[
+      ['Por mês','Mês',groupCounts(all,i=>i.date.slice(0,7),(a,b)=>a[0].localeCompare(b[0])).map(([m,n])=>[mon.format(new Date(m+'-01T00:00:00Z')),n])],
+      ['Por cliente','Cliente',groupCounts(all,i=>byClient.get(norm(i.client)))],
+      ['Por categoria','Categoria',groupCounts(all,i=>txt(i.r.CATEGORIA,'Não informada'))],
+      ['Por região','Região',groupCounts(all,i=>txt(i.r['REGIÃO'],'Não informada'))]
+    ];
+    const criteria=using?activeFilters().filter(([k])=>k!=='_de'&&k!=='_ate').map(([,l,t])=>[l,t]):[];
+    if(using&&state.q) criteria.unshift(['Busca',state.q]);
+    const metrics=[['Instalações',all.length],['Clientes identificados',clients.size],['Unidades identificadas',units.size],['Ativos',active],['Inativos',all.length-active],['Sem cliente',unlinked]];
+    const meta=[['Período',`${fmt(from)} a ${fmt(to)} (inclusive)`],['Fonte',source()],['Recorte',using?'Filtros e busca do painel, sem as datas de próxima preventiva.':'Toda a base carregada, sem filtros do painel.'],...criteria];
+    const quality=`${nf.format(base.length)} registros na base do recorte · ${nf.format(missing)} sem data de instalação · ${nf.format(invalid)} com data inválida. Datas ausentes ou inválidas não entram no relatório.`;
+    return {from,to,all,dims,metrics,meta,quality,now:new Date()};
+  }
+  let report=null, page=0, exporting=false;
+  const dl=entries=>entries.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
+  function buttons(){qid('irPdf').disabled=qid('irExcel').disabled=exporting||!report?.all.length;}
+  function showPage(){
+    const {all}=report, start=page*PAGE, table=qid('irTable');
+    table.innerHTML=`<table><thead><tr>${['Instalação','Equipamento','Cliente / unidade','Região / categoria','Responsável','Situação','Detalhes'].map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${all.slice(start,start+PAGE).map(({r,date,sit,prev,client,unit},j)=>{
+      const id='irDetail'+j;
+      return `<tr><td>${fmt(date)}</td><td><b>${esc(txt(r.EQUIPAMENTO))}</b><small>Serial: ${esc(txt(r.SERIAL))} · Patr.: ${esc(txt(r['CD PAT']))}</small></td><td><b>${esc(client||'—')}</b><small>${esc(unit||'—')}</small><small>CNPJ: ${esc(txt(r.CNPJ))}</small></td><td>${esc(txt(r['REGIÃO']))}<small>${esc(txt(r.CATEGORIA))}</small></td><td>${esc(txt(r['RESPONSAVÉL']))}</td><td><span class="pill ${sit==='Inativo'?'st-inativo':'st-emdia'}">${sit}</span></td><td><button type="button" class="btn sm" aria-label="Detalhes de ${esc(txt(r.EQUIPAMENTO))}" aria-controls="${id}" aria-expanded="false">Ver</button></td></tr><tr id="${id}" hidden><td colspan="7" class="ir-detailbox"><div class="ir-details"><dl>${dl([['Preventiva atual',field(r,'PREV. ATUAL')],['Próxima preventiva',field(r,'PROX.')],['Status da preventiva',prev],['Locação',field(r,'LOCAÇÃO R$')],...tech.map(([k,l])=>[l,field(r,k)])])}</dl></div></td></tr>`;
+    }).join('')}</tbody></table>`;
+    qid('irPage').textContent=`${nf.format(start+1)}–${nf.format(Math.min(start+PAGE,all.length))} de ${nf.format(all.length)}`;
+    qid('irPrev').disabled=page===0; qid('irNext').disabled=start+PAGE>=all.length;
+    qid('irPager').hidden=all.length<=PAGE;
+  }
+  function update(){
+    const from=iso(de.value), to=iso(ate.value), el=qid('irState');
+    qid('irExportStatus').textContent=''; qid('irExportStatus').classList.remove('error');
+    report=null; page=0;
+    const error=(!from||!to)?'Informe as duas datas para consultar as instalações.':from>to?'A data inicial deve ser anterior ou igual à data final.':'';
+    el.classList.toggle('error',!!error);
+    qid('irContext').hidden=!!error; qid('irResults').hidden=true;
+    if(error){el.textContent=error;buttons();return;}
+    report=snapshot(from,to);
+    qid('irCriteria').innerHTML=dl([...report.meta,['Qualidade da base',report.quality]]);
+    el.textContent=report.all.length?`${nf.format(report.all.length)} registro(s) de instalação de ${fmt(from)} a ${fmt(to)}.`:'Nenhuma instalação encontrada nesse período e recorte.';
+    if(report.all.length){
+      qid('irResults').hidden=false;
+      qid('irCards').innerHTML=report.metrics.map(([l,n])=>`<div class="ir-card"><span>${l}</span><strong>${nf.format(n)}</strong></div>`).join('');
+      qid('irGroups').innerHTML=report.dims.map(([title,col,items],j)=>`<details ${j===0?'open':''}><summary>${title} · ${nf.format(items.length)}</summary><div class="ir-tablewrap" tabindex="0" role="region" aria-label="${title}"><table><thead><tr><th scope="col">${col}</th><th scope="col">Instalações</th></tr></thead><tbody>${items.map(([k,n])=>`<tr><td>${esc(k)}</td><td>${nf.format(n)}</td></tr>`).join('')}</tbody></table></div></details>`).join('');
+      showPage();
+    }
+    buttons();
+  }
+  function preset(key){
+    const now=new Date(), start=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    if(key==='30') start.setDate(start.getDate()-29); else if(key==='year') start.setMonth(0,1); else start.setDate(1);
+    de.value=local(start); ate.value=local(now); update();
+  }
+  let initialized=false;
+  document.addEventListener('click',e=>{if(e.target.closest('#openInstallReport')){ closeAllFdd(); dlg.showModal(); if(initialized) update(); else {preset('month');initialized=true;} dlg.querySelector('.ir-scroll').scrollTop=0; }});
+  dlg.addEventListener('click',e=>{if(e.target===dlg){const b=dlg.getBoundingClientRect(); if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom) dlg.close();}});
+  qid('irClose').onclick=()=>dlg.close();
+  dlg.addEventListener('close',()=>qid('openInstallReport')?.focus());
+  [de,ate,scope].forEach(el=>el.addEventListener('input',update));
+  dlg.querySelectorAll('[data-ir-period]').forEach(btn=>btn.onclick=()=>preset(btn.dataset.irPeriod));
+  qid('irPrev').onclick=()=>{if(page>0){page--;showPage();}};
+  qid('irNext').onclick=()=>{if((page+1)*PAGE<report.all.length){page++;showPage();}};
+  qid('irTable').addEventListener('click',e=>{const b=e.target.closest('button[aria-controls]'); if(b){const t=qid(b.getAttribute('aria-controls'));t.hidden=!t.hidden; b.setAttribute('aria-expanded',String(!t.hidden)); b.textContent=t.hidden?'Ver':'Ocultar';}});
+
+  const filename=s=>`labmedic_instalacoes_${s.from}_a_${s.to}`;
+  function generatePdf(s){
+    if(!window.jspdf?.jsPDF) throw new Error('Biblioteca de PDF indisponível. Recarregue a página e tente novamente.');
+    const doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4',compress:true});
+    if(!doc.autoTable) throw new Error('Biblioteca de tabelas PDF indisponível. Recarregue a página e tente novamente.');
+    const W=doc.internal.pageSize.getWidth(), H=doc.internal.pageSize.getHeight(), ink=[15,29,51], teal=[15,118,110], muted=[71,85,105];
+    doc.setProperties({title:'Labmedic — Instalações no período',subject:s.meta[0][1],author:'Grupo Labmedic'});
+    function heading(label,y){ if(y>H-35){doc.addPage(); y=26;} doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(...ink);doc.text(label,12,y);return y+3; }
+    function table(head,body,y,col={}){
+      doc.autoTable({head:[head],body,startY:y,margin:{top:25,bottom:15,left:12,right:12},theme:'grid',rowPageBreak:'avoid',showHead:'everyPage',styles:{font:'helvetica',fontSize:8,textColor:ink,lineColor:[226,232,240],lineWidth:.15,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:ink,textColor:255,fontStyle:'bold'},alternateRowStyles:{fillColor:[245,249,252]},columnStyles:col});
+      return doc.lastAutoTable.finalY+9;
+    }
+    const cardW=(W-24-5*(s.metrics.length-1))/s.metrics.length;
+    s.metrics.forEach(([l,n],i)=>{const x=12+i*(cardW+5);doc.setFillColor(237,248,247);doc.roundedRect(x,26,cardW,17,2,2,'F');doc.setFont('helvetica','normal');doc.setTextColor(...muted);doc.setFontSize(8);doc.text(l,x+3,32);doc.setFontSize(15);doc.setFont('helvetica','bold');doc.setTextColor(...teal);doc.text(nf.format(n),x+3,39);});
+    let y=table(['Critério','Valor'],[...s.meta,['Qualidade da base',s.quality]],heading('Escopo e qualidade dos dados',51),{0:{cellWidth:42}});
+    for(const [t,c,items] of s.dims){y=table([c,'Instalações','% do total'],items.map(([k,n])=>[k,n,(n/s.all.length).toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:1})]),heading(t,y),{1:{cellWidth:30,halign:'right'},2:{cellWidth:28,halign:'right'}});}
+    doc.addPage();
+    const lines=(...a)=>a.filter(Boolean).join('\n'), pairs=(r,items)=>items.filter(([k])=>clean(r[k])).map(([k,l])=>`${l}: ${field(r,k)}`);
+    y=table(['Nº / data','Equipamento / identificação','Cliente / unidade / CNPJ','Região / categoria','Operação / manutenção'],s.all.map(({r,date,sit,prev},i)=>[
+      lines(String(i+1),fmt(date)),lines(txt(r.EQUIPAMENTO),...pairs(r,[['SERIAL','Serial'],['CD PAT','Patrimônio']])),lines(txt(r.CLIENTE),txt(r.UNIDADE),...pairs(r,[['CNPJ','CNPJ']])),lines(txt(r['REGIÃO']),txt(r.CATEGORIA)),lines(`Situação: ${sit}`,...pairs(r,[['RESPONSAVÉL','Responsável'],['TEC','Técnico'],['SETOR','Setor'],['PREV. ATUAL','Prev. atual'],['PROX.','Próx. prev.'],['LOCAÇÃO R$','Locação']]),`Preventiva: ${prev}`)
+    ]),heading('Relação de equipamentos e clientes',28),{0:{cellWidth:24},1:{cellWidth:59},2:{cellWidth:75},3:{cellWidth:43},4:{cellWidth:72}});
+    const extras=s.all.map(({r},i)=>[i+1,txt(r.EQUIPAMENTO),pairs(r,tech.filter(([k])=>k.startsWith('TROCA '))).join('\n'),clean(r.OBS),clean(r.ID)]).filter(x=>x[2]||x[3]||x[4]);
+    if(extras.length) table(['Nº','Equipamento','Trocas registradas','Observações','ID do registro'],extras,heading('Complemento cadastral · referência pelo Nº',y),{0:{cellWidth:13},1:{cellWidth:46},2:{cellWidth:52},3:{cellWidth:102},4:{cellWidth:60}});
+    const pages=doc.getNumberOfPages();
+    for(let p=1;p<=pages;p++){doc.setPage(p); doc.setFillColor(...ink);doc.rect(0,0,W,20,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('GRUPO LABMEDIC  |  Instalações no período',12,8);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.text(s.meta[0][1],12,15);doc.text(`Emitido em ${s.now.toLocaleString('pt-BR')}`,W-12,15,{align:'right'});doc.setDrawColor(203,213,225);doc.line(12,H-11,W-12,H-11);doc.setTextColor(...muted);doc.text('Gestão de equipamentos · Relatório de instalações',12,H-6);doc.text(`${p} / ${pages}`,W-12,H-6,{align:'right'});}
+    doc.save(filename(s)+'.pdf');
+  }
+
+  async function generateExcel(s){
+    if(!window.ExcelJS) throw new Error('Biblioteca Excel indisponível. Recarregue a página e tente novamente.');
+    const wb=new window.ExcelJS.Workbook(); wb.creator='Grupo Labmedic';wb.created=s.now;
+    const dark='FF0F1D33', teal='FF0F766E', stroke='FFE2E8F0';
+    const fill=color=>({type:'pattern',pattern:'solid',fgColor:{argb:color}});
+    const bg=(c,color)=>{c.fill=fill(color);};
+    function sheet(name,widths,title){
+      const ws=wb.addWorksheet(name,{views:[{showGridLines:false}],properties:{tabColor:{argb:teal}}});
+      ws.columns=widths.map(width=>({width}));
+      const banner=(r,t,color,fg,size,height)=>{ws.mergeCells(r,1,r,widths.length);const c=ws.getCell(r,1);c.value=t;c.font={name:'Arial',size,bold:r===1,color:{argb:fg}};bg(c,color);c.alignment={vertical:'middle',indent:1,wrapText:true};ws.getRow(r).height=height;};
+      banner(1,`GRUPO LABMEDIC  |  ${title}`,dark,'FFFFFFFF',15,32);
+      banner(2,`Instalações: ${s.meta[0][1]}   ·   Emissão: ${s.now.toLocaleString('pt-BR')}`,'FFE6F4F1',teal,10,28);
+      return ws;
+    }
+    function header(ws,i,labels){const row=ws.getRow(i);row.values=labels;row.height=27;row.eachCell(c=>{bg(c,dark);c.font={name:'Arial',size:10,bold:true,color:{argb:'FFFFFFFF'}};c.alignment={vertical:'middle',wrapText:true,indent:1};});}
+    function lines(ws,start,items,widths){
+      items.forEach((a,i)=>{const row=ws.getRow(start+i);row.values=a; let h=1;
+        widths.forEach((w,j)=>{const c=row.getCell(j+1), val=a[j];bg(c,i%2?'FFF1F6FA':'FFFFFFFF');c.border={bottom:{style:'hair',color:{argb:stroke}}};c.font={name:'Arial',size:10,color:{argb:dark}}; c.alignment={vertical:'middle',wrapText:true,...(typeof val==='number'?{horizontal:'right'}:{indent:1})};
+          if(typeof val==='string') h=Math.max(h,val.split(/\r?\n/).reduce((n,l)=>n+Math.max(1,Math.ceil(l.length/Math.max(4,w-4))),0));});row.height=Math.min(405,Math.max(20,h*13+6));
+      });
+    }
+    const freeze=(ws,y,x=0)=>{ws.views=[{state:'frozen',ySplit:y,xSplit:x,showGridLines:false}];};
+    const autof=(ws,row,n,w)=>{ws.autoFilter={from:{row,column:1},to:{row:row+n,column:w}};};
+    const first=[32,42,42,26], summary=sheet('Resumo',first,'Resumo de instalações');
+    header(summary,4,['Indicador','Total','Critério','Valor']);
+    const met=[...s.meta,['Qualidade da base',s.quality]];
+    const sumRows=Array.from({length:Math.max(met.length,s.metrics.length)},(_,i)=>[...(s.metrics[i]||[null,null]),...(met[i]||[null,null])]);
+    lines(summary,5,sumRows,first); freeze(summary,4);
+    const fields=[['#','Nº',8],['INSTALAÇÃO','Instalação',16],['EQUIPAMENTO','Equipamento',29],['CLIENTE','Cliente',41],['UNIDADE','Unidade',38],['CNPJ','CNPJ',24],['REGIÃO','Região',25],['CATEGORIA','Categoria',23],['SERIAL','Serial',25],['CD PAT','Patrimônio',16],['@sit','Situação',15],['RESPONSAVÉL','Responsável',23],['PREV. ATUAL','Preventiva atual',18],['PROX.','Próxima preventiva',21],['@prev','Status preventiva',22],['LOCAÇÃO R$','Locação (R$)',19],...tech.map(([k,l])=>[k,l,k==='OBS'?55:k==='ID'?41:24])];
+    const widths=fields.map(([, ,w])=>w), ws=sheet('Instalações',widths,'Relação de equipamentos');
+    header(ws,4,fields.map(([,l])=>l));
+    lines(ws,5,s.all.map((o,i)=>fields.map(([k])=>{
+      if(k==='#') return i+1; if(k==='@sit') return o.sit; if(k==='@prev') return o.prev;
+      const val=o.r[k], d=k==='INSTALAÇÃO'?o.date:(dateFields.has(k)||k.startsWith('TROCA '))?iso(val):'';
+      if(d) return new Date(d+'T00:00:00Z');
+      if(k==='LOCAÇÃO R$'&&typeof val==='number') return val;
+      return clean(val)||null;
+    })),widths);
+    s.all.forEach((o,i)=>fields.forEach(([k],j)=>{const c=ws.getCell(5+i,j+1);if(c.value instanceof Date)c.numFmt='dd/mm/yyyy';if(k==='LOCAÇÃO R$'&&typeof c.value==='number')c.numFmt='"R$" #,##0.00';if(k==='@sit'){const active=o.sit==='Ativo'; bg(c,active?'FFE6F4F1':'FFFFE8E8');c.font={name:'Arial',size:10,bold:true,color:{argb:active?teal:'FF991B1B'}};}}));
+    autof(ws,4,s.all.length,widths.length);freeze(ws,4,3);
+    for(const [title,l,items] of s.dims){const w=[57,19,18], sh=sheet(title,w,title);header(sh,4,[l,'Instalações','% do total']);lines(sh,5,items.map(([k,n])=>[k,n,n/s.all.length]),w);items.forEach((_,i)=>sh.getCell(5+i,3).numFmt='0.0%');autof(sh,4,items.length,w.length);freeze(sh,4);}
+    const bytes=await wb.xlsx.writeBuffer(), link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));link.download=filename(s)+'.xlsx';
+    document.body.appendChild(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+  }
+  async function run(kind){
+    if(exporting||!report?.all.length) return;
+    const currentReport=report, el=qid('irExportStatus'); exporting=true;buttons(); el.classList.remove('error');el.textContent=`Gerando ${kind}…`;
+    try { await new Promise(r=>setTimeout(r,25)); await (kind==='PDF'?generatePdf(currentReport):generateExcel(currentReport));el.textContent=`${kind} gerado · ${nf.format(currentReport.all.length)} registro(s).`; }
+    catch(e){console.error(e);el.textContent=`Não foi possível gerar ${kind}. ${e.message}`;el.classList.add('error');}
+    finally{exporting=false;buttons();}
+  }
+  qid('irPdf').onclick=()=>run('PDF');qid('irExcel').onclick=()=>run('Excel');
+})();
+</script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"4edd5f8ec12a48cfa682ab8261b80a79","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
