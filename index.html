@@ -404,6 +404,12 @@ tr.inativo td:first-child{box-shadow:inset 3px 0 0 #94a3b8}
 #irTable table{min-width:775px}#installReport th{background:var(--panel2);color:var(--muted);text-align:left}#installReport td,#installReport th{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top;white-space:normal;position:static}
 #installReport td small{display:block;margin-top:2px;color:var(--muted);overflow-wrap:anywhere}
 .ir-detailbox{padding:10px 14px!important;background:var(--bg)}.ir-details dl{margin:0}.ir-details dt{color:var(--muted);font-size:11px}
+#installReport #irTable{max-height:min(62vh,640px)}
+#installReport #irTable thead th{position:sticky;top:0;z-index:2;box-shadow:0 1px 0 var(--line)}
+.ir-gtools{display:flex;gap:5px;margin:7px 0 4px}
+.ir-breakdowns td.ir-ck{width:22px;padding-right:0}.ir-breakdowns label.ir-opt{display:flex;align-items:center;gap:6px;cursor:pointer}
+.ir-breakdowns tr.ir-off td{opacity:.5}.ir-breakdowns input[type=checkbox]{accent-color:var(--brand,#2dd4bf);cursor:pointer}
+.ir-sel{font-weight:400;color:var(--muted);font-size:11px}
 .ir-pager{margin-top:10px;display:flex;gap:10px;align-items:center;justify-content:flex-end;font-size:12px;color:var(--muted)}
 .ir-foot{padding:12px 22px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
 #irExportStatus{margin-right:auto;font-size:12px;color:var(--muted)}#irExportStatus.error{color:#fda4af}
@@ -1521,35 +1527,45 @@ reload().finally(()=>HERO.pronto());
     items.forEach(i=>{const v=key(i);map.set(v,(map.get(v)||0)+1);});
     return [...map].sort(order||((a,b)=>b[1]-a[1]||cmpPt(a[0],b[0])));
   }
+  const excl={mes:new Set(),cli:new Set(),cat:new Set(),reg:new Set()}, openDims=new Set(['mes']);
+  const DIMS=[
+    {id:'mes',title:'Por mês',col:'Mês',key:i=>i.date.slice(0,7),label:k=>mon.format(new Date(k+'-01T00:00:00Z')),order:(a,b)=>a[0].localeCompare(b[0])},
+    {id:'cli',title:'Por cliente',col:'Cliente',key:i=>norm(i.client)},
+    {id:'cat',title:'Por categoria',col:'Categoria',key:i=>txt(i.r.CATEGORIA,'Não informada')},
+    {id:'reg',title:'Por região',col:'Região',key:i=>txt(i.r['REGIÃO'],'Não informada')}
+  ];
+  const passes=(i,skip)=>DIMS.every(d=>d.id===skip||!excl[d.id].has(d.key(i)));
   function snapshot(from,to){
-    const using=scope.checked, base=using?filtered({ignorePreventiveDates:true}):rows, all=[];
-    const clients=new Set(), units=new Set();
-    let missing=0, invalid=0, active=0, unlinked=0;
+    const using=scope.checked, base=using?filtered({ignorePreventiveDates:true}):rows, period=[];
+    let missing=0, invalid=0;
     for(const r of base){
       const date=iso(r['INSTALAÇÃO']);
       if(!date){ if(clean(r['INSTALAÇÃO'])) invalid++; else missing++; continue; }
       if(date<from||date>to) continue;
-      const client=clean(r.CLIENTE), unit=clean(r.UNIDADE);
-      if(client) clients.add(norm(client)); else unlinked++;
-      if(unit) units.add(JSON.stringify([norm(client),norm(unit)]));
-      const on=ativo(r); if(on) active++;
-      all.push({r,date,sit:SIT[on?'ativo':'inativo'],prev:ST[status(r)],client,unit});
+      const on=ativo(r);
+      period.push({r,date,on,sit:SIT[on?'ativo':'inativo'],prev:ST[status(r)],client:clean(r.CLIENTE),unit:clean(r.UNIDADE)});
     }
-    all.sort((a,b)=>b.date.localeCompare(a.date)||cmpPt(a.client,b.client)||cmpPt(a.unit,b.unit)||cmpPt(a.r.EQUIPAMENTO??'',b.r.EQUIPAMENTO??''));
-    const byClient=new Map();
-    for(const i of all){const key=norm(i.client); if(!byClient.has(key)) byClient.set(key,i.client||'Não informado');}
-    const dims=[
-      ['Por mês','Mês',groupCounts(all,i=>i.date.slice(0,7),(a,b)=>a[0].localeCompare(b[0])).map(([m,n])=>[mon.format(new Date(m+'-01T00:00:00Z')),n])],
-      ['Por cliente','Cliente',groupCounts(all,i=>byClient.get(norm(i.client)))],
-      ['Por categoria','Categoria',groupCounts(all,i=>txt(i.r.CATEGORIA,'Não informada'))],
-      ['Por região','Região',groupCounts(all,i=>txt(i.r['REGIÃO'],'Não informada'))]
-    ];
+    period.sort((a,b)=>b.date.localeCompare(a.date)||cmpPt(a.client,b.client)||cmpPt(a.unit,b.unit)||cmpPt(a.r.EQUIPAMENTO??'',b.r.EQUIPAMENTO??''));
+    const cliName=new Map();
+    for(const i of period){const k=norm(i.client); if(!cliName.has(k)) cliName.set(k,i.client||'Não informado');}
+    DIMS[1].label=k=>cliName.get(k)||'Não informado';
+    const all=period.filter(i=>passes(i));
+    const clients=new Set(), units=new Set(); let active=0, unlinked=0;
+    for(const i of all){ if(i.client) clients.add(norm(i.client)); else unlinked++; if(i.unit) units.add(JSON.stringify([norm(i.client),norm(i.unit)])); if(i.on) active++; }
+    const ui=DIMS.map(d=>{
+      const keys=groupCounts(period,d.key,d.order).map(([k])=>k), cnt=new Map(groupCounts(period.filter(i=>passes(i,d.id)),d.key));
+      let opts=keys.map(k=>({k,label:d.label?d.label(k):k,n:cnt.get(k)||0,on:!excl[d.id].has(k)}));
+      if(!d.order) opts.sort((a,b)=>b.n-a.n||cmpPt(a.label,b.label));
+      return {...d,opts};
+    });
+    const dims=ui.map(d=>[d.title,d.col,d.opts.filter(o=>o.on&&o.n).map(o=>[o.label,o.n])]);
     const criteria=using?activeFilters().filter(([k])=>k!=='_de'&&k!=='_ate').map(([,l,t])=>[l,t]):[];
     if(using&&state.q) criteria.unshift(['Busca',state.q]);
+    ui.forEach(d=>{const on=d.opts.filter(o=>o.on); if(on.length<d.opts.length) criteria.push([d.col+' (seleção)',on.length?on.map(o=>o.label).join(', '):'Nenhum selecionado']);});
     const metrics=[['Instalações',all.length],['Clientes identificados',clients.size],['Unidades identificadas',units.size],['Ativos',active],['Inativos',all.length-active],['Sem cliente',unlinked]];
     const meta=[['Período',`${fmt(from)} a ${fmt(to)} (inclusive)`],['Fonte',source()],['Recorte',using?'Filtros e busca do painel, sem as datas de próxima preventiva.':'Toda a base carregada, sem filtros do painel.'],...criteria];
     const quality=`${nf.format(base.length)} registros na base do recorte · ${nf.format(missing)} sem data de instalação · ${nf.format(invalid)} com data inválida. Datas ausentes ou inválidas não entram no relatório.`;
-    return {from,to,all,dims,metrics,meta,quality,now:new Date()};
+    return {from,to,all,period,ui,dims,metrics,meta,quality,now:new Date()};
   }
   let report=null, page=0, exporting=false;
   const dl=entries=>entries.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('');
@@ -1558,7 +1574,7 @@ reload().finally(()=>HERO.pronto());
     const {all}=report, start=page*PAGE, table=qid('irTable');
     table.innerHTML=`<table><thead><tr>${['Instalação','Equipamento','Cliente / unidade','Região / categoria','Responsável','Situação','Detalhes'].map(x=>`<th scope="col">${x}</th>`).join('')}</tr></thead><tbody>${all.slice(start,start+PAGE).map(({r,date,sit,prev,client,unit},j)=>{
       const id='irDetail'+j;
-      return `<tr><td>${fmt(date)}</td><td><b>${esc(txt(r.EQUIPAMENTO))}</b><small>Serial: ${esc(txt(r.SERIAL))} · Patr.: ${esc(txt(r['CD PAT']))}</small></td><td><b>${esc(client||'—')}</b><small>${esc(unit||'—')}</small><small>CNPJ: ${esc(txt(r.CNPJ))}</small></td><td>${esc(txt(r['REGIÃO']))}<small>${esc(txt(r.CATEGORIA))}</small></td><td>${esc(txt(r['RESPONSAVÉL']))}</td><td><span class="pill ${sit==='Inativo'?'st-inativo':'st-emdia'}">${sit}</span></td><td><button type="button" class="btn sm" aria-label="Detalhes de ${esc(txt(r.EQUIPAMENTO))}" aria-controls="${id}" aria-expanded="false">Ver</button></td></tr><tr id="${id}" hidden><td colspan="7" class="ir-detailbox"><div class="ir-details"><dl>${dl([['Preventiva atual',field(r,'PREV. ATUAL')],['Próxima preventiva',field(r,'PROX.')],['Status da preventiva',prev],['Locação',field(r,'LOCAÇÃO R$')],...tech.map(([k,l])=>[l,field(r,k)])])}</dl></div></td></tr>`;
+      return `<tr><td>${fmt(date)}</td><td><b>${esc(txt(r.EQUIPAMENTO))}</b><small>Serial: ${esc(txt(r.SERIAL))} · Patr.: ${esc(txt(r['CD PAT']))}</small></td><td><b>${esc(client||'—')}</b><small>${esc(unit||'—')}</small><small>CNPJ: ${esc(txt(r.CNPJ))}</small></td><td>${esc(txt(r['REGIÃO']))}<small>${esc(txt(r.CATEGORIA))}</small></td><td>${esc(txt(r['RESPONSAVÉL']))}</td><td><span class="pill ${sit==='Inativo'?'st-inativo':'st-emdia'}">${sit}</span></td><td><button type="button" class="btn sm" aria-label="Detalhes de ${esc(txt(r.EQUIPAMENTO))}" aria-controls="${id}" aria-expanded="false">Ver</button></td></tr><tr id="${id}" hidden><td colspan="7" class="ir-detailbox"><div class="ir-details"><dl>${dl([['Preventiva atual',field(r,'PREV. ATUAL')],['Próxima preventiva',field(r,'PROX.')],['Status da preventiva',prev],['Locação',field(r,'LOCAÇÃO R$')],...tech.filter(([k])=>k!=='ID').map(([k,l])=>[l,field(r,k)]),['Linha de atuação',txt(r.CATEGORIA)]])}</dl></div></td></tr>`;
     }).join('')}</tbody></table>`;
     qid('irPage').textContent=`${nf.format(start+1)}–${nf.format(Math.min(start+PAGE,all.length))} de ${nf.format(all.length)}`;
     qid('irPrev').disabled=page===0; qid('irNext').disabled=start+PAGE>=all.length;
@@ -1574,12 +1590,18 @@ reload().finally(()=>HERO.pronto());
     if(error){el.textContent=error;buttons();return;}
     report=snapshot(from,to);
     qid('irCriteria').innerHTML=dl([...report.meta,['Qualidade da base',report.quality]]);
-    el.textContent=report.all.length?`${nf.format(report.all.length)} registro(s) de instalação de ${fmt(from)} a ${fmt(to)}.`:'Nenhuma instalação encontrada nesse período e recorte.';
-    if(report.all.length){
+    const sel=report.period.length!==report.all.length;
+    el.textContent=report.all.length?`${nf.format(report.all.length)} registro(s) de instalação de ${fmt(from)} a ${fmt(to)}${sel?` (de ${nf.format(report.period.length)} no período, conforme seleção)`:''}.`:report.period.length?'Nenhum registro corresponde à seleção feita nos resumos.':'Nenhuma instalação encontrada nesse período e recorte.';
+    if(report.period.length){
       qid('irResults').hidden=false;
       qid('irCards').innerHTML=report.metrics.map(([l,n])=>`<div class="ir-card"><span>${l}</span><strong>${nf.format(n)}</strong></div>`).join('');
-      qid('irGroups').innerHTML=report.dims.map(([title,col,items],j)=>`<details ${j===0?'open':''}><summary>${title} · ${nf.format(items.length)}</summary><div class="ir-tablewrap" tabindex="0" role="region" aria-label="${title}"><table><thead><tr><th scope="col">${col}</th><th scope="col">Instalações</th></tr></thead><tbody>${items.map(([k,n])=>`<tr><td>${esc(k)}</td><td>${nf.format(n)}</td></tr>`).join('')}</tbody></table></div></details>`).join('');
-      showPage();
+      const gs=[...qid('irGroups').querySelectorAll('.ir-tablewrap')].map(w=>w.scrollTop);
+      qid('irGroups').innerHTML=report.ui.map((d,j)=>{const on=d.opts.filter(o=>o.on).length, tot=d.opts.length;
+        return `<details data-dim="${d.id}" ${openDims.has(d.id)?'open':''}><summary>${d.title} · ${nf.format(tot)} <span class="ir-sel">${on===tot?'(todos)':`(${nf.format(on)} selec.)`}</span></summary><div class="ir-gtools"><button type="button" class="btn sm" data-ir-all="${d.id}" ${on===tot?'disabled':''}>Todos</button><button type="button" class="btn sm" data-ir-none="${d.id}" ${on===0?'disabled':''}>Nenhum</button></div><div class="ir-tablewrap" tabindex="0" role="region" aria-label="${d.title}"><table><thead><tr><th scope="col" class="ir-ck"><input type="checkbox" data-ir-tog="${d.id}" aria-label="Marcar todos" ${on===tot?'checked':''}></th><th scope="col">${d.col}</th><th scope="col">Instalações</th></tr></thead><tbody>${d.opts.map((o,x)=>`<tr class="${o.on?'':'ir-off'}"><td class="ir-ck"><input type="checkbox" id="irck-${d.id}-${x}" data-ir-dim="${d.id}" data-ir-key="${esc(o.k)}" ${o.on?'checked':''}></td><td><label class="ir-opt" for="irck-${d.id}-${x}">${esc(o.label)}</label></td><td>${nf.format(o.n)}</td></tr>`).join('')}</tbody></table></div></details>`;}).join('');
+      qid('irGroups').querySelectorAll('[data-ir-tog]').forEach((c,i)=>{const d=report.ui[i],on=d.opts.filter(o=>o.on).length; c.indeterminate=on>0&&on<d.opts.length;});
+      qid('irGroups').querySelectorAll('.ir-tablewrap').forEach((w,i)=>{w.scrollTop=gs[i]||0;});
+      qid('irRecordsTitle').parentElement.hidden=!report.all.length;
+      if(report.all.length) showPage();
     }
     buttons();
   }
@@ -1595,6 +1617,13 @@ reload().finally(()=>HERO.pronto());
   dlg.addEventListener('close',()=>qid('openInstallReport')?.focus());
   [de,ate,scope].forEach(el=>el.addEventListener('input',update));
   dlg.querySelectorAll('[data-ir-period]').forEach(btn=>btn.onclick=()=>preset(btn.dataset.irPeriod));
+  const g=qid('irGroups');
+  g.addEventListener('toggle',e=>{const d=e.target.closest?.('details[data-dim]'); if(d){ d.open?openDims.add(d.dataset.dim):openDims.delete(d.dataset.dim);} },true);
+  const setAll=(id,on)=>{const d=report.ui.find(x=>x.id===id); excl[id]=on?new Set():new Set(d.opts.map(o=>o.k)); update();};
+  g.addEventListener('click',e=>{const a=e.target.closest('[data-ir-all]'),n=e.target.closest('[data-ir-none]'); if(a) setAll(a.dataset.irAll,true); else if(n) setAll(n.dataset.irNone,false);});
+  g.addEventListener('change',e=>{const t=e.target;
+    if(t.dataset.irTog) return setAll(t.dataset.irTog,t.checked);
+    if(t.dataset.irDim){ const s=excl[t.dataset.irDim]; t.checked?s.delete(t.dataset.irKey):s.add(t.dataset.irKey); update(); }});
   qid('irPrev').onclick=()=>{if(page>0){page--;showPage();}};
   qid('irNext').onclick=()=>{if((page+1)*PAGE<report.all.length){page++;showPage();}};
   qid('irTable').addEventListener('click',e=>{const b=e.target.closest('button[aria-controls]'); if(b){const t=qid(b.getAttribute('aria-controls'));t.hidden=!t.hidden; b.setAttribute('aria-expanded',String(!t.hidden)); b.textContent=t.hidden?'Ver':'Ocultar';}});
