@@ -527,7 +527,7 @@ tr.inativo td:first-child{box-shadow:inset 3px 0 0 #94a3b8}
       </section>
     </div>
   </div>
-  <footer class="ir-foot"><span id="irExportStatus" role="status"></span><button class="btn" type="button" id="irPdf" disabled>↓ PDF (A4 horizontal)</button><button class="btn primary" type="button" id="irExcel" disabled>↓ Excel (.xlsx)</button></footer>
+  <footer class="ir-foot"><span id="irExportStatus" role="status"></span><button class="btn" type="button" id="irPdf" disabled>Visualizar PDF (A4 horizontal)</button><button class="btn primary" type="button" id="irExcel" disabled>↓ Excel (.xlsx)</button></footer>
 </div></dialog>
 
 <div id="ver">v10.0 · 26/10/2026</div>
@@ -1637,13 +1637,22 @@ reload().finally(()=>HERO.pronto());
     doc.setProperties({title:'Labmedic — Instalações no período',subject:s.meta[0][1],author:'Grupo Labmedic'});
     function heading(label,y){ if(y>H-35){doc.addPage(); y=26;} doc.setFont('helvetica','bold');doc.setFontSize(12);doc.setTextColor(...ink);doc.text(label,12,y);return y+3; }
     function table(head,body,y,col={}){
-      doc.autoTable({head:[head],body,startY:y,margin:{top:25,bottom:15,left:12,right:12},theme:'grid',rowPageBreak:'avoid',showHead:'everyPage',styles:{font:'helvetica',fontSize:8,textColor:ink,lineColor:[226,232,240],lineWidth:.15,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:ink,textColor:255,fontStyle:'bold'},alternateRowStyles:{fillColor:[245,249,252]},columnStyles:col});
+      doc.autoTable({head:[head],body,startY:y,margin:{top:25,bottom:15,left:12,right:12},theme:'grid',rowPageBreak:'avoid',showHead:'everyPage',styles:{font:'helvetica',fontSize:8,textColor:ink,lineColor:[226,232,240],lineWidth:.15,cellPadding:2,overflow:'linebreak'},headStyles:{fillColor:[241,245,249],textColor:ink,fontStyle:'bold',lineColor:[203,213,225],lineWidth:.2},alternateRowStyles:{fillColor:[245,249,252]},columnStyles:col});
       return doc.lastAutoTable.finalY+9;
     }
     const cardW=(W-24-5*(s.metrics.length-1))/s.metrics.length;
     s.metrics.forEach(([l,n],i)=>{const x=12+i*(cardW+5);doc.setFillColor(237,248,247);doc.roundedRect(x,26,cardW,17,2,2,'F');doc.setFont('helvetica','normal');doc.setTextColor(...muted);doc.setFontSize(8);doc.text(l,x+3,32);doc.setFontSize(15);doc.setFont('helvetica','bold');doc.setTextColor(...teal);doc.text(nf.format(n),x+3,39);});
     let y=table(['Critério','Valor'],[...s.meta,['Qualidade da base',s.quality]],heading('Escopo e qualidade dos dados',51),{0:{cellWidth:42}});
-    for(const [t,c,items] of s.dims){y=table([c,'Instalações','% do total'],items.map(([k,n])=>[k,n,(n/s.all.length).toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:1})]),heading(t,y),{1:{cellWidth:30,halign:'right'},2:{cellWidth:28,halign:'right'}});}
+    for(const [t,c,items] of s.dims){
+      if(c==='Cliente'){
+        const lin=[...new Set(s.all.map(i=>txt(i.r.CATEGORIA,'Não informada')))].sort(cmpPt), m=new Map();
+        for(const i of s.all){const k=norm(i.client); if(!m.has(k)) m.set(k,{n:i.client||'Não informado',c:new Map(),t:0}); const o=m.get(k),l=txt(i.r.CATEGORIA,'Não informada'); o.c.set(l,(o.c.get(l)||0)+1); o.t++;}
+        const rowsC=[...m.values()].sort((a,b)=>b.t-a.t||cmpPt(a.n,b.n)).map(o=>[o.n,...lin.map(l=>o.c.get(l)||'—'),o.t]);
+        const tot=['Total',...lin.map(l=>s.all.filter(i=>txt(i.r.CATEGORIA,'Não informada')===l).length),s.all.length];
+        const cs={0:{cellWidth:Math.max(45,W-24-lin.length*22-22>90?70:45)}}; lin.forEach((_,j)=>cs[j+1]={halign:'center'}); cs[lin.length+1]={halign:'center',fontStyle:'bold'};
+        y=table([c,...lin,'Total'],[...rowsC,tot],heading(t+' · por linha de atuação',y),cs); continue;
+      }
+      y=table([c,'Instalações','% do total'],items.map(([k,n])=>[k,n,(n/s.all.length).toLocaleString('pt-BR',{style:'percent',maximumFractionDigits:1})]),heading(t,y),{1:{cellWidth:30,halign:'right'},2:{cellWidth:28,halign:'right'}});}
     doc.addPage();
     const lines=(...a)=>a.filter(Boolean).join('\n'), pairs=(r,items)=>items.filter(([k])=>clean(r[k])).map(([k,l])=>`${l}: ${field(r,k)}`);
     y=table(['Nº / data','Equipamento / identificação','Cliente / unidade / CNPJ','Região / categoria','Operação / manutenção'],s.all.map(({r,date,sit,prev},i)=>[
@@ -1652,9 +1661,18 @@ reload().finally(()=>HERO.pronto());
     const extras=s.all.map(({r},i)=>[i+1,txt(r.EQUIPAMENTO),pairs(r,tech.filter(([k])=>k.startsWith('TROCA '))).join('\n'),clean(r.OBS),clean(r.ID)]).filter(x=>x[2]||x[3]||x[4]);
     if(extras.length) table(['Nº','Equipamento','Trocas registradas','Observações','ID do registro'],extras,heading('Complemento cadastral · referência pelo Nº',y),{0:{cellWidth:13},1:{cellWidth:46},2:{cellWidth:52},3:{cellWidth:102},4:{cellWidth:60}});
     const pages=doc.getNumberOfPages();
-    for(let p=1;p<=pages;p++){doc.setPage(p); doc.setFillColor(...ink);doc.rect(0,0,W,20,'F');doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('GRUPO LABMEDIC  |  Instalações no período',12,8);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.text(s.meta[0][1],12,15);doc.text(`Emitido em ${s.now.toLocaleString('pt-BR')}`,W-12,15,{align:'right'});doc.setDrawColor(203,213,225);doc.line(12,H-11,W-12,H-11);doc.setTextColor(...muted);doc.text('Gestão de equipamentos · Relatório de instalações',12,H-6);doc.text(`${p} / ${pages}`,W-12,H-6,{align:'right'});}
-    doc.save(filename(s)+'.pdf');
+    for(let p=1;p<=pages;p++){doc.setPage(p); doc.setFillColor(241,245,249);doc.rect(0,0,W,20,'F');doc.setDrawColor(...teal);doc.setLineWidth(.6);doc.line(0,20,W,20);doc.setLineWidth(.2);doc.setTextColor(...ink);doc.setFont('helvetica','bold');doc.setFontSize(13);doc.text('GRUPO LABMEDIC  |  Instalações no período',12,8);doc.setFont('helvetica','normal');doc.setFontSize(8);doc.setTextColor(...muted);doc.text(s.meta[0][1],12,15);doc.text(`Emitido em ${s.now.toLocaleString('pt-BR')}`,W-12,15,{align:'right'});doc.setDrawColor(203,213,225);doc.line(12,H-11,W-12,H-11);doc.setTextColor(...muted);doc.text('Gestão de equipamentos · Relatório de instalações',12,H-6);doc.text(`${p} / ${pages}`,W-12,H-6,{align:'right'});}
+    return doc;
   }
+  let prevDoc=null, prevUrl='', prevName='';
+  const pv=document.createElement('dialog'); pv.id='irPdfPreview'; pv.setAttribute('aria-label','Pré-visualização do PDF');
+  pv.style.cssText='width:min(1100px,96vw);height:92vh;padding:0;border:0;border-radius:12px;display:none;flex-direction:column;overflow:hidden';
+  pv.innerHTML='<div style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #e2e8f0"><strong style="flex:1">Pré-visualização do PDF</strong><button type="button" class="btn primary" id="irPvDown">↓ Baixar PDF</button><button type="button" class="btn" id="irPvClose">Fechar</button></div><iframe id="irPvFrame" title="PDF" style="flex:1;border:0;width:100%"></iframe>';
+  document.body.appendChild(pv);
+  pv.addEventListener('close',()=>{pv.style.display='none'; if(prevUrl){URL.revokeObjectURL(prevUrl);prevUrl='';} qid('irPvFrame').src='about:blank';});
+  pv.querySelector('#irPvClose').onclick=()=>pv.close();
+  pv.querySelector('#irPvDown').onclick=()=>prevDoc&&prevDoc.save(prevName);
+  function previewPdf(s){ prevDoc=generatePdf(s); prevName=filename(s)+'.pdf'; prevUrl=URL.createObjectURL(prevDoc.output('blob')); qid('irPvFrame').src=prevUrl; pv.style.display='flex'; pv.showModal(); }
 
   async function generateExcel(s){
     if(!window.ExcelJS) throw new Error('Biblioteca Excel indisponível. Recarregue a página e tente novamente.');
@@ -1704,7 +1722,7 @@ reload().finally(()=>HERO.pronto());
   async function run(kind){
     if(exporting||!report?.all.length) return;
     const currentReport=report, el=qid('irExportStatus'); exporting=true;buttons(); el.classList.remove('error');el.textContent=`Gerando ${kind}…`;
-    try { await new Promise(r=>setTimeout(r,25)); await (kind==='PDF'?generatePdf(currentReport):generateExcel(currentReport));el.textContent=`${kind} gerado · ${nf.format(currentReport.all.length)} registro(s).`; }
+    try { await new Promise(r=>setTimeout(r,25)); await (kind==='PDF'?previewPdf(currentReport):generateExcel(currentReport));el.textContent=`${kind==='PDF'?'PDF aberto para visualização':kind+' gerado'} · ${nf.format(currentReport.all.length)} registro(s).`; }
     catch(e){console.error(e);el.textContent=`Não foi possível gerar ${kind}. ${e.message}`;el.classList.add('error');}
     finally{exporting=false;buttons();}
   }
