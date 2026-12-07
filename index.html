@@ -581,7 +581,20 @@ function calcProx(categoria, prev){
   d.setDate(d.getDate()+n); return fmtISO(d);
 }
 /* PROX. é sempre DERIVADA de PREV. ATUAL + CATEGORIA (ignora o valor lido da planilha, que hoje vem errado) */
-const normalizar = list => list.map(r => ({...r, 'PROX.': calcProx(r.CATEGORIA, r['PREV. ATUAL'])}));
+/* Unifica nomes que só diferem por espaços extras, maiúsculas/minúsculas ou acentos
+   (ex.: "HOSPITAL X " e "HOSPITAL X"): todos passam a usar a grafia mais frequente. */
+const UNIFICAR = ['CLIENTE','UNIDADE','REGIÃO','CATEGORIA','EQUIPAMENTO','RESPONSAVÉL'];
+const chaveNome = s => norm(String(s??'').replace(/[\s\u00a0]+/g,' ').replace(/\s*[–—-]\s*/g,' - '));
+function unificarNomes(list){
+  UNIFICAR.forEach(k=>{
+    const cont={};
+    list.forEach(r=>{ const v=String(r[k]??'').replace(/[\s\u00a0]+/g,' ').trim(); if(!v) return; const c=chaveNome(v); (cont[c]??={})[v]=(cont[c][v]||0)+1; });
+    const canon={}; Object.entries(cont).forEach(([c,o])=>canon[c]=Object.entries(o).sort((a,b)=>b[1]-a[1])[0][0]);
+    list.forEach(r=>{ if(r[k]==null||r[k]==='') return; const c=chaveNome(r[k]); if(canon[c]) r[k]=canon[c]; });
+  });
+  return list;
+}
+const normalizar = list => unificarNomes(list.map(r => ({...r, 'PROX.': calcProx(r.CATEGORIA, r['PREV. ATUAL'])})));
 const pill = st => `<span class="pill st-${st}">${ST[st]}</span>`;
 
 /* ======================= API ======================= */
@@ -651,7 +664,7 @@ async function reload(force){
 const FILTERS = [["CLIENTE","Cliente"],["UNIDADE","Unidade"],["CATEGORIA","Categoria"],["EQUIPAMENTO","Equipamento"],["REGIÃO","Região"],["_status","Status preventiva"],["_sit","Situação"]];
 const cmpPt = (a,b) => String(a).localeCompare(String(b),'pt-BR',{numeric:true});
 const valOf = (r,k) => k==='_status' ? status(r) : k==='_sit' ? sitOf(r) : String(r[k] ?? '');
-function uniq(k, list=rows){ return [...new Set(list.map(r=>valOf(r,k)).filter(v=>v!==''))].sort(cmpPt); }
+function uniq(k, list=rows){ const m=new Map(); list.forEach(r=>{ const v=valOf(r,k).trim(); if(v!==''){ const c=norm(v.replace(/\s+/g,' ')); if(!m.has(c)) m.set(c,v); } }); return [...m.values()].sort(cmpPt); }
 const sel = k => { const v=state.f[k]; return Array.isArray(v) ? v : (v ? [String(v)] : []); };
 const single = k => { const a=sel(k); return a.length===1 ? a[0] : ''; };
 const optText = (k,v) => k==='_status' ? ST[v] : k==='_sit' ? SIT[v] : v;
