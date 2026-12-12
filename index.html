@@ -1794,48 +1794,53 @@ reload().finally(()=>HERO.pronto());
 <script>
 /* ======================= EXTRATO GLOBAL DO PARQUE =======================
    Extrato consolidado do parque de equipamentos alocados nas unidades
-   hospitalares e nos clientes a elas vinculados, agrupado por LINHA DE
-   ATUAÇÃO → UNIDADE → CLIENTE, com subtotais e total geral. Usa sempre o
-   cenário atual do painel (filtros + busca aplicados). Visualização em
-   tela, PDF (jsPDF + autotable, cabeçalho/rodapé em todas as páginas) e
-   Excel (ExcelJS, abas Resumo e Extrato detalhado). */
+   hospitalares e nos clientes a elas vinculados, agrupado por
+   CLIENTE → UNIDADES VINCULADAS → EQUIPAMENTOS VINCULADOS, com subtotais
+   por unidade e total por cliente, além de síntese por linha de atuação.
+   Usa sempre o cenário atual do painel (filtros + busca aplicados).
+   Visualização em tela, PDF (jsPDF + autotable, cabeçalho/rodapé em todas
+   as páginas) e Excel (ExcelJS, abas Resumo e Extrato detalhado). */
 (()=>{
   const qid=id=>document.getElementById(id), dlg=qid('extratoDlg');
   const nf=new Intl.NumberFormat('pt-BR');
   let snap=null, exporting=false, pvDoc=null, pvUrl='', pvName='';
   const fonte=()=>qid('mode').textContent.replace(/^\s*●\s*/,'').trim();
   const contaSt=list=>{const c={vencida:0,proxima:0,emdia:0,sem:0};list.forEach(r=>c[status(r)]++);c.ina=list.filter(r=>!ativo(r)).length;return c;};
+  const semCli='Sem vínculo (cliente não informado)', semUni='Sem vínculo (unidade não informada)';
+  const stCol=st=>st==='vencida'?'#f87171':st==='proxima'?'#fbbf24':st==='emdia'?'#34d399':'#94a3b8';
 
   function snapshot(){
     const d=sorted(filtered());                       // sempre o cenário filtrado do painel
-    const Lmap=new Map();
+    /* Hierarquia: CLIENTE → UNIDADE → EQUIPAMENTOS (vínculos reais da base) */
+    const Cmap=new Map();
     d.forEach(r=>{
-      const lin=String(r.CATEGORIA||'').trim()||'Não informada';
-      const uni=String(r.UNIDADE||'').trim()||'Não informada';
-      const cli=String(r.CLIENTE||'').trim()||'Não informado';
-      if(!Lmap.has(lin)) Lmap.set(lin,{lin,unis:new Map(),items:[]});
-      const L=Lmap.get(lin); L.items.push(r);
-      if(!L.unis.has(uni)) L.unis.set(uni,{uni,clis:new Map(),items:[]});
-      const U=L.unis.get(uni); U.items.push(r);
-      if(!U.clis.has(cli)) U.clis.set(cli,{cli,cnpjs:new Set(),items:[]});
-      const C=U.clis.get(cli); C.items.push(r);
+      const cli=String(r.CLIENTE||'').trim()||semCli;
+      const uni=String(r.UNIDADE||'').trim()||semUni;
+      if(!Cmap.has(cli)) Cmap.set(cli,{cli,cnpjs:new Set(),unis:new Map(),items:[]});
+      const C=Cmap.get(cli); C.items.push(r);
       const cn=String(r.CNPJ||'').trim(); if(cn) C.cnpjs.add(cn);
+      if(!C.unis.has(uni)) C.unis.set(uni,{uni,items:[]});
+      const U=C.unis.get(uni); U.items.push(r);
     });
-    const linhas=[...Lmap.values()].map(L=>{
-      const unidades=[...L.unis.values()].map(U=>({
-        uni:U.uni,
-        clientes:[...U.clis.values()].map(C=>({cli:C.cli,cnpj:[...C.cnpjs].join(' · '),n:C.items.length,st:contaSt(C.items),items:C.items})),
-        n:U.items.length, st:contaSt(U.items), items:U.items
-      }));
-      return {lin:L.lin,unidades,n:L.items.length,st:contaSt(L.items),items:L.items};
-    });
+    const clientes=[...Cmap.values()].map(C=>{
+      const unidades=[...C.unis.values()].map(U=>({uni:U.uni,n:U.items.length,st:contaSt(U.items),items:U.items}))
+        .sort((a,b)=>cmpPt(a.uni,b.uni));
+      return {cli:C.cli,cnpj:[...C.cnpjs].join(' · '),unidades,n:C.items.length,st:contaSt(C.items),items:C.items};
+    }).sort((a,b)=>(a.cli===semCli?1:0)-(b.cli===semCli?1:0)||cmpPt(a.cli,b.cli));
+    /* Síntese por linha de atuação (visão complementar do mesmo conjunto) */
+    const Lmap=new Map();
+    d.forEach(r=>{const lin=String(r.CATEGORIA||'').trim()||'Não informada'; if(!Lmap.has(lin)) Lmap.set(lin,[]); Lmap.get(lin).push(r);});
+    const linhas=[...Lmap.entries()].map(([lin,items])=>({lin,n:items.length,st:contaSt(items),
+      unis:new Set(items.map(r=>String(r.UNIDADE||'').trim()||semUni)).size,
+      clis:new Set(items.map(r=>String(r.CLIENTE||'').trim()||semCli)).size}))
+      .sort((a,b)=>cmpPt(a.lin,b.lin));
     const c=contaSt(d);
-    const metrics=[['Equipamentos',d.length],['Linhas de atuação',linhas.length],
-      ['Unidades',new Set(d.map(r=>String(r.UNIDADE||'').trim()||'Não informada')).size],
-      ['Clientes',new Set(d.map(r=>String(r.CLIENTE||'').trim()||'Não informado')).size],
+    const metrics=[['Equipamentos',d.length],['Clientes',clientes.length],
+      ['Unidades',new Set(d.map(r=>String(r.UNIDADE||'').trim()||semUni)).size],
+      ['Linhas de atuação',linhas.length],
       ['Em dia',c.emdia],['Vencem em 30d',c.proxima],['Vencidas',c.vencida],['Inativos',c.ina]];
     const filtros=(state.q?['Busca: '+state.q]:[]).concat(activeFilters().map(([k,l,t])=>l+': '+t));
-    return {d,linhas,metrics,filtros,now:new Date(),
+    return {d,clientes,linhas,metrics,filtros,now:new Date(),
       escopo:filtros.length?'Conforme filtros e busca aplicados no painel':'Parque completo (sem filtros aplicados)'};
   }
 
@@ -1845,17 +1850,30 @@ reload().finally(()=>HERO.pronto());
     qid('exEmissao').textContent='Emitido em '+snap.now.toLocaleString('pt-BR');
     qid('exEscopo').textContent=snap.escopo+' · '+nf.format(snap.d.length)+' de '+nf.format(rows.length)+' registros · Fonte: '+fonte();
     qid('exCrit').innerHTML=snap.filtros.map(f=>['Critério aplicado',f])
-      .concat([['Registros incluídos',nf.format(snap.d.length)+' de '+nf.format(rows.length)]])
+      .concat([['Registros incluídos',nf.format(snap.d.length)+' de '+nf.format(rows.length)],
+               ['Agrupamento','Cliente → Unidades vinculadas → Equipamentos']])
       .map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join('');
-    qid('exLinhas').innerHTML=snap.linhas.length?snap.linhas.map(L=>{
-      const nCli=L.unidades.reduce((a,U)=>a+U.clientes.length,0);
-      const corpo=L.unidades.map(U=>
-        U.clientes.map((C,j)=>'<tr><td>'+(j===0?esc(U.uni):'')+'</td><td>'+esc(C.cli)+'</td><td class="mono">'+esc(C.cnpj||'—')+'</td><td class="num">'+C.n+'</td><td class="num">'+C.st.emdia+'</td><td class="num">'+C.st.proxima+'</td><td class="num"'+(C.st.vencida?' style="color:#f87171;font-weight:700"':'')+'>'+C.st.vencida+'</td><td class="num">'+C.st.sem+'</td><td class="num"'+(C.st.ina?' style="color:#94a3b8;font-weight:700"':'')+'>'+C.st.ina+'</td></tr>').join('')
-        +'<tr class="ex-sub"><td colspan="3">Subtotal · '+esc(U.uni)+'</td><td class="num">'+U.n+'</td><td class="num">'+U.st.emdia+'</td><td class="num">'+U.st.proxima+'</td><td class="num">'+U.st.vencida+'</td><td class="num">'+U.st.sem+'</td><td class="num">'+U.st.ina+'</td></tr>'
+    if(!snap.d.length){ qid('exLinhas').innerHTML='<div class="card">Nenhum registro no cenário atual.</div>'; return; }
+    /* síntese por linha de atuação */
+    const T=snap.linhas.reduce((a,L)=>{a.n+=L.n;a.emdia+=L.st.emdia;a.proxima+=L.st.proxima;a.vencida+=L.st.vencida;a.sem+=L.st.sem;a.ina+=L.st.ina;return a;},{n:0,emdia:0,proxima:0,vencida:0,sem:0,ina:0});
+    const sintese='<section class="ex-linha"><h3><span class="pill st-emdia">SÍNTESE</span> Por linha de atuação <small>· visão complementar do mesmo conjunto</small></h3><div class="ex-wrap"><table><thead><tr><th>Linha de atuação</th><th class="num">Clientes</th><th class="num">Unidades</th><th class="num">Equip.</th><th class="num">Em dia</th><th class="num">30 dias</th><th class="num">Vencidas</th><th class="num">Sem data</th><th class="num">Inativos</th></tr></thead><tbody>'
+      +snap.linhas.map(L=>'<tr><td>'+esc(L.lin)+'</td><td class="num">'+L.clis+'</td><td class="num">'+L.unis+'</td><td class="num">'+L.n+'</td><td class="num">'+L.st.emdia+'</td><td class="num">'+L.st.proxima+'</td><td class="num"'+(L.st.vencida?' style="color:#f87171;font-weight:700"':'')+'>'+L.st.vencida+'</td><td class="num">'+L.st.sem+'</td><td class="num"'+(L.st.ina?' style="color:#94a3b8;font-weight:700"':'')+'>'+L.st.ina+'</td></tr>').join('')
+      +'<tr class="ex-tot"><td>TOTAL</td><td></td><td></td><td class="num">'+T.n+'</td><td class="num">'+T.emdia+'</td><td class="num">'+T.proxima+'</td><td class="num">'+T.vencida+'</td><td class="num">'+T.sem+'</td><td class="num">'+T.ina+'</td></tr></tbody></table></div></section>';
+    /* hierarquia CLIENTE → UNIDADES → EQUIPAMENTOS */
+    const H=['Equipamento','Linha de atuação','Serial','Patrimônio','Últ. prev.','Próx. prev.','Dias','Status','Situação'];
+    const equipRows=items=>items.map(r=>{
+      const st=status(r), ina=!ativo(r);
+      return '<tr'+(ina?' class="ex-inativo"':'')+'><td>'+esc(r.EQUIPAMENTO||'—')+'</td><td>'+esc(r.CATEGORIA||'—')+'</td><td class="mono">'+esc(r.SERIAL??'—')+'</td><td class="mono">'+esc(r['CD PAT']??'—')+'</td><td>'+esc(r['PREV. ATUAL']?br(r['PREV. ATUAL']):'—')+'</td><td>'+esc(r['PROX.']?br(r['PROX.']):'—')+'</td><td class="num">'+(days(r['PROX.'])??'—')+'</td><td style="color:'+stCol(st)+';font-weight:600">'+ST[st]+'</td><td'+(ina?' style="color:#94a3b8;font-style:italic"':'')+'>'+SIT[sitOf(r)]+'</td></tr>';
+    }).join('');
+    const subtotalTxt=(nome,st,n)=>' — '+n+' equipamento(s) · Em dia '+st.emdia+' · Venc. em 30d '+st.proxima+' · Vencidas '+st.vencida+' · Sem data '+st.sem+' · Inativos '+st.ina;
+    const secoes=snap.clientes.map(C=>{
+      const corpo=C.unidades.map(U=>
+        '<tr class="ex-sub"><td colspan="9">UNIDADE · '+esc(U.uni)+subtotalTxt(U.uni,U.st,U.n)+'</td></tr>'+equipRows(U.items)
       ).join('')
-      +'<tr class="ex-tot"><td colspan="3">TOTAL · '+esc(L.lin)+'</td><td class="num">'+L.n+'</td><td class="num">'+L.st.emdia+'</td><td class="num">'+L.st.proxima+'</td><td class="num">'+L.st.vencida+'</td><td class="num">'+L.st.sem+'</td><td class="num">'+L.st.ina+'</td></tr>';
-      return '<section class="ex-linha"><h3><span class="pill st-emdia">LINHA DE ATUAÇÃO</span> '+esc(L.lin)+' <small>· '+nf.format(L.n)+' equipamento(s) · '+L.unidades.length+' unidade(s) · '+nCli+' cliente(s)</small></h3><div class="ex-wrap"><table><thead><tr><th>Unidade</th><th>Cliente</th><th>CNPJ</th><th class="num">Equip.</th><th class="num">Em dia</th><th class="num">30 dias</th><th class="num">Vencidas</th><th class="num">Sem data</th><th class="num">Inativos</th></tr></thead><tbody>'+corpo+'</tbody></table></div></section>';
-    }).join(''):'<div class="card">Nenhum registro no cenário atual.</div>';
+      +'<tr class="ex-tot"><td colspan="9">TOTAL · '+esc(C.cli)+subtotalTxt(C.cli,C.st,C.n)+'</td></tr>';
+      return '<section class="ex-linha"><h3><span class="pill st-emdia">CLIENTE</span> '+esc(C.cli)+' <small>'+(C.cnpj?'· CNPJ '+esc(C.cnpj)+' · ':'· ')+nf.format(C.n)+' equipamento(s) · '+C.unidades.length+' unidade(s) vinculada(s)</small></h3><div class="ex-wrap"><table><thead><tr>'+H.map(h=>'<th>'+h+'</th>').join('')+'</tr></thead><tbody>'+corpo+'</tbody></table></div></section>';
+    }).join('');
+    qid('exLinhas').innerHTML=sintese+secoes;
   }
 
   function open(){ snap=snapshot(); render(); dlg.showModal(); dlg.querySelector('.ex-scroll').scrollTop=0; }
@@ -1896,7 +1914,7 @@ reload().finally(()=>HERO.pronto());
       doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(12.5);
       doc.text('GRUPO LABMEDIC',12,7.5);
       doc.setFont('helvetica','normal'); doc.setFontSize(8.6);
-      doc.text('Extrato Global do Parque de Equipamentos · Unidades hospitalares e clientes vinculados, por linha de atuação',12,13.5);
+      doc.text('Extrato Global do Parque de Equipamentos · Clientes, unidades vinculadas e equipamentos',12,13.5);
       doc.text('Emitido em '+snap.now.toLocaleString('pt-BR')+(op?'  ·  Operador: '+op:''),W-12,7.5,{align:'right'});
       doc.text(snap.escopo,W-12,13.5,{align:'right'});
     };
@@ -1907,6 +1925,7 @@ reload().finally(()=>HERO.pronto());
     const meta=[['Emissão',snap.now.toLocaleString('pt-BR')],['Operador',op||'—'],['Escopo',snap.escopo],
       ['Registros',nf.format(snap.d.length)+' de '+nf.format(rows.length)],
       ['Fonte',fonte()],
+      ['Agrupamento','Cliente → Unidades vinculadas → Equipamentos'],
       ['Filtros aplicados',snap.filtros.length?snap.filtros.join('  ·  '):'Nenhum (visão completa)']];
     meta.forEach(([k,v])=>{ const t=doc.splitTextToSize(k+': '+v,W-24); doc.text(t,12,y); y+=t.length*4.2; });
     /* cartões de indicadores */
@@ -1916,43 +1935,50 @@ reload().finally(()=>HERO.pronto());
       doc.setTextColor(...muted); doc.setFont('helvetica','normal'); doc.setFontSize(6.8); doc.text(l.toUpperCase(),x+3,y+5.5);
       doc.setTextColor(...teal); doc.setFont('helvetica','bold'); doc.setFontSize(11.5); doc.text(nf.format(v),x+3,y+12.5); });
     y+=20;
-    /* seções por linha de atuação */
-    const HHEAD=['Unidade','Cliente','CNPJ','Equip.','Em dia','30 dias','Vencidas','Sem data','Inativos'];
-    snap.linhas.forEach(L=>{
-      if(y>H-50){ doc.addPage(); y=26; }                       // quebra inteligente: título nunca órfão
+    /* síntese por linha de atuação */
+    doc.setFont('helvetica','bold'); doc.setFontSize(10.5); doc.setTextColor(...ink); doc.text('Síntese por linha de atuação',12,y); y+=3;
+    doc.autoTable({startY:y,
+      head:[['Linha de atuação','Clientes','Unidades','Equip.','Em dia','30 dias','Vencidas','Sem data','Inativos']],
+      body:snap.linhas.map(L=>[L.lin,L.clis,L.unis,L.n,L.st.emdia,L.st.proxima,L.st.vencida,L.st.sem,L.st.ina]),
+      foot:[['TOTAL','','',snap.d.length,snap.linhas.reduce((a,L)=>a+L.st.emdia,0),snap.linhas.reduce((a,L)=>a+L.st.proxima,0),snap.linhas.reduce((a,L)=>a+L.st.vencida,0),snap.linhas.reduce((a,L)=>a+L.st.sem,0),snap.linhas.reduce((a,L)=>a+L.st.ina,0)]],
+      theme:'grid',showHead:'everyPage',rowPageBreak:'avoid',didDrawPage:cabecalho,
+      margin:{left:12,right:12,top:24,bottom:16},
+      headStyles:{fillColor:[241,245,249],textColor:ink,fontSize:7.5,fontStyle:'bold',lineColor:[203,213,225],lineWidth:.2},
+      footStyles:{fillColor:ink,textColor:[255,255,255],fontSize:7.5,fontStyle:'bold'},
+      styles:{font:'helvetica',fontSize:7.5,textColor:ink,lineColor:line,lineWidth:.15,cellPadding:1.8},
+      columnStyles:{0:{cellWidth:60},1:{halign:'center'},2:{halign:'center'},3:{halign:'center'},4:{halign:'center'},5:{halign:'center'},6:{halign:'center'},7:{halign:'center'},8:{halign:'center'}}});
+    y=doc.lastAutoTable.finalY+10;
+    /* hierarquia CLIENTE → UNIDADES → EQUIPAMENTOS */
+    const HE=['Equipamento','Linha de atuação','Serial','Patrimônio','Últ. prev.','Próx. prev.','Dias','Status','Situação'];
+    const stTxt=st=>st==='vencida'?[185,28,28]:st==='proxima'?[180,83,9]:st==='emdia'?[21,128,61]:[100,116,139];
+    snap.clientes.forEach(C=>{
+      if(y>H-55){ doc.addPage(); y=26; }                    // quebra inteligente: título nunca órfão
+      const nCliSt=C.st;
       doc.setFillColor(240,253,250); doc.rect(12,y-5,W-24,8,'F');
       doc.setFillColor(...teal); doc.rect(12,y-5,1.2,8,'F');
       doc.setTextColor(...ink); doc.setFont('helvetica','bold'); doc.setFontSize(10.5);
-      doc.text('LINHA DE ATUAÇÃO · '+L.lin,15,y);
-      const nCli=L.unidades.reduce((a,U)=>a+U.clientes.length,0);
+      doc.text('CLIENTE · '+C.cli,15,y);
       doc.setFontSize(8); doc.setTextColor(...muted);
-      doc.text(nf.format(L.n)+' equipamento(s) · '+L.unidades.length+' unidade(s) · '+nCli+' cliente(s)',W-14,y,{align:'right'});
+      doc.text((C.cnpj?'CNPJ '+C.cnpj+' · ':'')+nf.format(C.n)+' equipamento(s) · '+C.unidades.length+' unidade(s) vinculada(s)',W-14,y,{align:'right'});
       y+=8;
       const body=[];
-      L.unidades.forEach(U=>{
-        U.clientes.forEach(C=>body.push([U.uni,C.cli,C.cnpj||'—',C.n,C.st.emdia,C.st.proxima,C.st.vencida,C.st.sem,C.st.ina]));
-        body.push([{content:'Subtotal · '+U.uni,colSpan:3,styles:{fontStyle:'bold',fillColor:[236,253,245],textColor:ink}},U.n,U.st.emdia,U.st.proxima,U.st.vencida,U.st.sem,U.st.ina]);
+      C.unidades.forEach(U=>{
+        body.push([{content:'UNIDADE · '+U.uni+'  —  '+U.n+' equipamento(s) · Em dia '+U.st.emdia+' · Venc. em 30d '+U.st.proxima+' · Vencidas '+U.st.vencida+' · Sem data '+U.st.sem+' · Inativos '+U.st.ina,
+          colSpan:9,styles:{fontStyle:'bold',fillColor:[236,253,245],textColor:ink}}]);
+        U.items.forEach(r=>{ const st=status(r);
+          body.push([String(r.EQUIPAMENTO||'—'),String(r.CATEGORIA||'—'),String(r.SERIAL??'—'),String(r['CD PAT']??'—'),
+            r['PREV. ATUAL']?br(r['PREV. ATUAL']):'—',r['PROX.']?br(r['PROX.']):'—',days(r['PROX.'])??'—',ST[st],SIT[sitOf(r)]]); });
       });
-      body.push([{content:'TOTAL · '+L.lin,colSpan:3,styles:{fontStyle:'bold',fillColor:ink,textColor:[255,255,255]}},L.n,L.st.emdia,L.st.proxima,L.st.vencida,L.st.sem,L.st.ina]);
-      doc.autoTable({startY:y,head:[HHEAD],body,theme:'grid',showHead:'everyPage',rowPageBreak:'avoid',
+      body.push([{content:'TOTAL · '+C.cli+'  —  '+C.n+' equipamento(s) · Em dia '+nCliSt.emdia+' · Venc. em 30d '+nCliSt.proxima+' · Vencidas '+nCliSt.vencida+' · Sem data '+nCliSt.sem+' · Inativos '+nCliSt.ina,
+        colSpan:9,styles:{fontStyle:'bold',fillColor:ink,textColor:[255,255,255]}}]);
+      doc.autoTable({startY:y,head:[HE],body,theme:'grid',showHead:'everyPage',rowPageBreak:'avoid',
         margin:{left:12,right:12,top:24,bottom:16},didDrawPage:cabecalho,
-        headStyles:{fillColor:[241,245,249],textColor:ink,fontSize:7.5,fontStyle:'bold',lineColor:[203,213,225],lineWidth:.2},
-        styles:{font:'helvetica',fontSize:7.5,textColor:ink,lineColor:line,lineWidth:.15,cellPadding:1.8,overflow:'linebreak'},
-        columnStyles:{0:{cellWidth:55},1:{cellWidth:70},2:{cellWidth:38},3:{halign:'center'},4:{halign:'center'},5:{halign:'center'},6:{halign:'center'},7:{halign:'center'},8:{halign:'center'}},
-        didParseCell:h=>{ if(h.section!=='body'||h.column.index<3) return; const v=parseFloat(h.cell.raw)||0;
-          if(h.column.index===6&&v>0){ h.cell.styles.textColor=[185,28,28]; h.cell.styles.fontStyle='bold'; } } });
-      y=doc.lastAutoTable.finalY+9;
-      /* detalhamento dos equipamentos da linha */
-      if(y>H-60){ doc.addPage(); y=26; }
-      doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(...ink); doc.text('Equipamentos da linha',12,y); y+=3;
-      doc.autoTable({startY:y,head:[['Equipamento','Serial','Patrim.','Unidade','Cliente','Últ. prev.','Próx. prev.','Dias','Status','Situação']],
-        body:L.items.map(r=>[String(r.EQUIPAMENTO||'—'),String(r.SERIAL??'—'),String(r['CD PAT']??'—'),String(r.UNIDADE||'—'),String(r.CLIENTE||'—'),br(r['PREV. ATUAL']),br(r['PROX.']),days(r['PROX.'])??'—',ST[status(r)],SIT[sitOf(r)]]),
-        theme:'striped',showHead:'everyPage',rowPageBreak:'avoid',margin:{left:12,right:12,top:24,bottom:16},didDrawPage:cabecalho,
-        headStyles:{fillColor:[30,41,59],fontSize:7},styles:{font:'helvetica',fontSize:7,cellPadding:1.5,overflow:'linebreak'},alternateRowStyles:{fillColor:[248,250,252]},
-        columnStyles:{5:{halign:'center'},6:{halign:'center'},7:{halign:'center'},8:{halign:'center',fontStyle:'bold'},9:{halign:'center'}},
-        didParseCell:h=>{ if(h.section!=='body') return; const raw=h.row.raw, v=raw[8], ina=raw[9]===SIT.inativo;
-          if(h.column.index===8) h.cell.styles.textColor=v===ST.vencida?[185,28,28]:v===ST.proxima?[180,83,9]:v===ST.emdia?[21,128,61]:[100,116,139];
-          if(ina) h.cell.styles.textColor=[148,163,184]; }});
+        headStyles:{fillColor:[241,245,249],textColor:ink,fontSize:7,fontStyle:'bold',lineColor:[203,213,225],lineWidth:.2},
+        styles:{font:'helvetica',fontSize:7,textColor:ink,lineColor:line,lineWidth:.15,cellPadding:1.5,overflow:'linebreak'},
+        columnStyles:{0:{cellWidth:42},1:{cellWidth:32},2:{cellWidth:30},3:{cellWidth:18},4:{cellWidth:20,halign:'center'},5:{cellWidth:20,halign:'center'},6:{cellWidth:13,halign:'center'},7:{cellWidth:24,halign:'center',fontStyle:'bold'},8:{cellWidth:18,halign:'center'}},
+        didParseCell:h=>{ if(h.section!=='body') return; const raw=h.row.raw;
+          if(h.column.index===7&&typeof raw[7]==='string') h.cell.styles.textColor=stTxt(Object.keys(ST).find(k=>ST[k]===raw[7])||'sem');
+          if(h.column.index===8&&raw[8]===SIT.inativo) h.cell.styles.textColor=[148,163,184]; }});
       y=doc.lastAutoTable.finalY+11;
     });
     /* rodapé com numeração completa em todas as páginas */
@@ -1999,69 +2025,97 @@ reload().finally(()=>HERO.pronto());
 
     /* Aba 1: Resumo */
     const rs=wb.addWorksheet('Resumo',{views:[{showGridLines:false}],properties:{tabColor:{argb:teal}}});
-    rs.columns=[{width:40},{width:16},{width:16},{width:16},{width:16},{width:16},{width:16},{width:16}];
-    banner(rs,'GRUPO LABMEDIC  |  EXTRATO GLOBAL DO PARQUE DE EQUIPAMENTOS','Unidades hospitalares e clientes vinculados · por linha de atuação · '+snap.escopo,8);
+    rs.columns=[{width:42},{width:22},{width:14},{width:14},{width:13},{width:13},{width:13},{width:13},{width:12}];
+    banner(rs,'GRUPO LABMEDIC  |  EXTRATO GLOBAL DO PARQUE DE EQUIPAMENTOS','Clientes · unidades vinculadas · equipamentos · '+snap.escopo,9);
     let y=4;
     [['Emissão',snap.now.toLocaleString('pt-BR')],['Operador',op||'—'],['Fonte',fonte()],
      ['Registros',nf.format(snap.d.length)+' de '+nf.format(rows.length)],
+     ['Agrupamento','Cliente → Unidades vinculadas → Equipamentos'],
      ['Filtros aplicados',snap.filtros.length?snap.filtros.join('  ·  '):'Nenhum (visão completa)']]
-      .forEach(([k,v])=>{ const a=rs.getCell(y,1), b=rs.getCell(y,2); rs.mergeCells(y,2,y,8);
+      .forEach(([k,v])=>{ const a=rs.getCell(y,1), b=rs.getCell(y,2); rs.mergeCells(y,2,y,9);
         a.value=k; b.value=v; a.font={...F,bold:true}; b.font=F; a.fill=fill('FFF0FDFA'); [a,b].forEach(x=>x.border=box); y++; });
     y++;
     rs.getCell(y,1).value='Indicador'; rs.getCell(y,2).value='Valor';
     rs.getRow(y).eachCell(c=>{ c.font={name:'Arial',size:10,bold:true,color:{argb:'FFFFFFFF'}}; c.fill=fill(ink); c.border=box; }); y++;
     snap.metrics.forEach(([k,v],i)=>{ const row=rs.getRow(y); row.values=[k,v];
       row.eachCell(c=>{ c.font=F; c.border=box; if(i%2) c.fill=fill('FFF8FAFC'); }); row.getCell(2).alignment={horizontal:'center'}; y++; });
+    /* síntese por linha de atuação */
     y++;
     rs.getCell(y,1).value='SÍNTESE POR LINHA DE ATUAÇÃO'; rs.getCell(y,1).font={name:'Arial',size:11,bold:true,color:{argb:ink}}; y++;
-    const hh=rs.getRow(y); hh.values=['Linha de atuação','Unid.','Clientes','Equip.','Em dia','30 dias','Vencidas','Inativos'];
+    let hh=rs.getRow(y); hh.values=['Linha de atuação','','Clientes','Unidades','Equip.','Em dia','30 dias','Vencidas','Inativos'];
+    hh.eachCell(c=>{ c.font={name:'Arial',size:10,bold:true,color:{argb:'FFFFFFFF'}}; c.fill=fill(ink); c.border=box; c.alignment={horizontal:'center',vertical:'middle'}; });
+    rs.mergeCells(y,1,y,2); y++;
+    const firstL=y;
+    snap.linhas.forEach((L,i)=>{ const row=rs.getRow(y); row.values=[L.lin,null,L.clis,L.unis,L.n,L.st.emdia,L.st.proxima,L.st.vencida,L.st.ina];
+      rs.mergeCells(y,1,y,2);
+      row.eachCell({includeEmpty:true},(c,n2)=>{ c.font=F; c.border=box; if(n2>2) c.alignment={horizontal:'center'}; if(i%2) c.fill=fill('FFF8FAFC'); }); y++; });
+    if(snap.linhas.length){ const t=rs.getRow(y); rs.mergeCells(y,1,y,2); t.getCell(1).value='TOTAL';
+      ['E','F','G','H','I'].forEach((col,i)=>t.getCell(i+5).value={formula:'SUM('+col+firstL+':'+col+(y-1)+')'});
+      t.eachCell({includeEmpty:true},c=>{ c.font={...F,bold:true}; c.border={...box,top:{style:'medium',color:{argb:ink}}}; c.fill=fill('FFE2E8F0'); });
+      [3,4,5,6,7,8,9].forEach(n2=>t.getCell(n2).alignment={horizontal:'center'}); y++; }
+    /* síntese por cliente */
+    y++;
+    rs.getCell(y,1).value='SÍNTESE POR CLIENTE (UNIDADES VINCULADAS)'; rs.getCell(y,1).font={name:'Arial',size:11,bold:true,color:{argb:ink}}; y++;
+    hh=rs.getRow(y); hh.values=['Cliente','CNPJ','Unidades','Equip.','Em dia','30 dias','Vencidas','Sem data','Inativos'];
     hh.eachCell(c=>{ c.font={name:'Arial',size:10,bold:true,color:{argb:'FFFFFFFF'}}; c.fill=fill(ink); c.border=box; c.alignment={horizontal:'center',vertical:'middle'}; }); y++;
-    const first=y;
-    snap.linhas.forEach((L,i)=>{ const nCli=L.unidades.reduce((a,U)=>a+U.clientes.length,0);
-      const row=rs.getRow(y); row.values=[L.lin,L.unidades.length,nCli,L.n,L.st.emdia,L.st.proxima,L.st.vencida,L.st.ina];
-      row.eachCell({includeEmpty:true},(c,n2)=>{ c.font=F; c.border=box; if(n2>1) c.alignment={horizontal:'center'}; if(i%2) c.fill=fill('FFF8FAFC'); }); y++; });
-    if(snap.linhas.length){ const t=rs.getRow(y); t.getCell(1).value='TOTAL';
-      ['B','C','D','E','F','G','H'].forEach((col,i)=>t.getCell(i+2).value={formula:'SUM('+col+first+':'+col+(y-1)+')'});
+    const firstC=y;
+    snap.clientes.forEach((C,i)=>{ const row=rs.getRow(y); row.values=[C.cli,C.cnpj||'—',C.unidades.length,C.n,C.st.emdia,C.st.proxima,C.st.vencida,C.st.sem,C.st.ina];
+      row.eachCell({includeEmpty:true},(c,n2)=>{ c.font=F; c.border=box; if(n2>2) c.alignment={horizontal:'center'}; if(i%2) c.fill=fill('FFF8FAFC'); }); y++; });
+    if(snap.clientes.length){ const t=rs.getRow(y); t.getCell(1).value='TOTAL';
+      ['C','D','E','F','G','H','I'].forEach((col,i)=>t.getCell(i+3).value={formula:'SUM('+col+firstC+':'+col+(y-1)+')'});
       t.eachCell(c=>{ c.font={...F,bold:true}; c.border={...box,top:{style:'medium',color:{argb:ink}}}; c.fill=fill('FFE2E8F0'); });
-      [2,3,4,5,6,7,8].forEach(n2=>t.getCell(n2).alignment={horizontal:'center'}); }
+      [3,4,5,6,7,8,9].forEach(n2=>t.getCell(n2).alignment={horizontal:'center'}); }
 
-    /* Aba 2: Extrato detalhado */
-    const XC=[['LINHA','Linha de atuação',24],['UNIDADE','Unidade',34],['CLIENTE','Cliente',40],['CNPJ','CNPJ',20],['EQUIPAMENTO','Equipamento',26],['SERIAL','Serial',18],['CD PAT','Patrimônio',13],['REGIÃO','Região',16],['INSTALAÇÃO','Instalação',13],['PREV. ATUAL','Últ. preventiva',15],['PROX.','Próx. preventiva',16],['_DIAS','Dias p/ próx.',12],['_STATUS','Status preventiva',16],['_SIT','Situação',11],['RESPONSAVÉL','Responsável',18],['LOCAÇÃO R$','Locação (R$)',15]];
+    /* Aba 2: Extrato detalhado (Cliente → Unidade → Equipamentos, com subtotais) */
+    const XC=[['CLIENTE','Cliente',38],['CNPJ','CNPJ',20],['UNIDADE','Unidade',32],['EQUIPAMENTO','Equipamento',26],['LINHA','Linha de atuação',20],['SERIAL','Serial',18],['CD PAT','Patrimônio',13],['REGIÃO','Região',16],['INSTALAÇÃO','Instalação',13],['PREV. ATUAL','Últ. preventiva',15],['PROX.','Próx. preventiva',16],['_DIAS','Dias p/ próx.',12],['_STATUS','Status preventiva',16],['_SIT','Situação',11],['RESPONSAVÉL','Responsável',18],['LOCAÇÃO R$','Locação (R$)',15]];
     const ws=wb.addWorksheet('Extrato detalhado',{
-      views:[{state:'frozen',ySplit:4,xSplit:5,showGridLines:false}],properties:{tabColor:{argb:teal}},
+      views:[{state:'frozen',ySplit:4,xSplit:4,showGridLines:false}],properties:{tabColor:{argb:teal}},
       pageSetup:{orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'4:4'},
       headerFooter:{oddHeader:'&L&"Arial,Bold"&12GRUPO LABMEDIC — Extrato Global do Parque de Equipamentos&R&"Arial"&9Emitido em '+snap.now.toLocaleString('pt-BR'),
                     oddFooter:'&L&"Arial"&8Gestão de Equipamentos'+(op?' · Operador: '+op:'')+' · '+snap.escopo+'&R&"Arial"&8Página &P de &N'}});
     ws.columns=XC.map(([, ,w])=>({width:w}));
-    banner(ws,'GRUPO LABMEDIC  |  EXTRATO GLOBAL DO PARQUE DE EQUIPAMENTOS','Detalhamento por linha de atuação, unidade e cliente · '+snap.escopo,XC.length);
+    banner(ws,'GRUPO LABMEDIC  |  EXTRATO GLOBAL DO PARQUE DE EQUIPAMENTOS','Agrupado por Cliente → Unidades vinculadas → Equipamentos · '+snap.escopo,XC.length);
     ws.mergeCells(3,1,3,XC.length); const fl=ws.getCell(3,1);
     fl.value='Filtros: '+(snap.filtros.length?snap.filtros.join('  ·  '):'Nenhum (visão completa)');
     fl.font={name:'Arial',size:9,color:{argb:ink}}; fl.alignment={indent:1};
     const h=ws.getRow(4); h.values=XC.map(([,l])=>l); h.height=28;
     h.eachCell(c=>{ c.font={name:'Arial',size:10,bold:true,color:{argb:'FFFFFFFF'}}; c.fill=fill(ink); c.border=box; c.alignment={vertical:'middle',horizontal:'center',wrapText:true}; });
     const toDate=s2=>{ const x=pd(s2); return x?new Date(Date.UTC(x.getFullYear(),x.getMonth(),x.getDate())):null; };
-    const flat=[];
-    snap.linhas.forEach(L=>L.unidades.forEach(U=>U.clientes.forEach(C=>C.items.forEach(r=>flat.push({lin:L.lin,uni:U.uni,cli:C.cli,cnpj:C.cnpj,r})))));
-    flat.forEach((o,i)=>{ const r=o.r, st=status(r), row=ws.getRow(5+i);
-      row.values=XC.map(([k])=>{
-        if(k==='_DIAS') return days(r['PROX.']);
-        if(k==='_STATUS') return ST[st];
-        if(k==='_SIT') return SIT[sitOf(r)];
-        if(k==='LINHA') return o.lin; if(k==='UNIDADE') return o.uni; if(k==='CLIENTE') return o.cli; if(k==='CNPJ') return o.cnpj||null;
-        if(k==='INSTALAÇÃO'||k==='PREV. ATUAL'||k==='PROX.') return toDate(r[k]);
-        if(k==='LOCAÇÃO R$'){ const v=r[k], num=Number(String(v).replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3})/g,'').replace(',','.'));
-          return v!==''&&v!=null&&!isNaN(num)&&/\d/.test(String(v))?num:(v||null); }
-        return r[k]===''||r[k]==null?null:r[k]; });
-      row.eachCell({includeEmpty:true},(c,n2)=>{ const k=XC[n2-1][0];
-        c.font={name:'Arial',size:9,color:{argb:ink}}; c.border=box; c.alignment={vertical:'middle',wrapText:true};
-        if(i%2) c.fill=fill('FFF8FAFC');
-        if(k==='INSTALAÇÃO'||k==='PREV. ATUAL'||k==='PROX.'){ c.numFmt='dd/mm/yyyy'; c.alignment={horizontal:'center'}; }
-        if(k==='_DIAS'||k==='CD PAT'||k==='SERIAL') c.alignment={horizontal:'center'};
-        if(k==='LOCAÇÃO R$'&&typeof c.value==='number') c.numFmt='"R$" #,##0.00';
-        if(k==='_STATUS'){ c.font={name:'Arial',size:9,bold:true,color:{argb:STC[st][1]}}; c.fill=fill(STC[st][0]); c.alignment={horizontal:'center'}; }
-        if(k==='_SIT'){ c.alignment={horizontal:'center'}; c.font={name:'Arial',size:9,bold:true,color:{argb:ativo(r)?teal:'FF475569'}}; }
-        else if(!ativo(r)&&k!=='_STATUS') c.font={name:'Arial',size:9,italic:true,color:{argb:muted}}; }); });
-    ws.autoFilter={from:{row:4,column:1},to:{row:Math.max(4,4+flat.length),column:XC.length}};
+    const stRow=(r,y2,label,bold,inkFill,txtColor)=>{
+      const row=ws.getRow(y2); ws.mergeCells(y2,1,y2,XC.length); const c0=row.getCell(1);
+      const st=contaSt(r);
+      c0.value=label+' — '+r.length+' equipamento(s) · Em dia '+st.emdia+' · Venc. em 30d '+st.proxima+' · Vencidas '+st.vencida+' · Sem data '+st.sem+' · Inativos '+st.ina;
+      c0.font={name:'Arial',size:9,bold,color:{argb:txtColor}}; c0.fill=fill(inkFill); c0.alignment={indent:1};
+      row.eachCell({includeEmpty:true},c=>c.border=box); row.height=18;
+    };
+    let y2=5, zebra=0;
+    snap.clientes.forEach(C=>{
+      C.unidades.forEach(U=>{
+        stRow(U.items,y2,'UNIDADE · '+U.uni,true,'FFECFDF5',ink); y2++;
+        U.items.forEach(r=>{ const st=status(r), ina=!ativo(r), row=ws.getRow(y2);
+          row.values=XC.map(([k])=>{
+            if(k==='_DIAS') return days(r['PROX.']);
+            if(k==='_STATUS') return ST[st];
+            if(k==='_SIT') return SIT[sitOf(r)];
+            if(k==='CLIENTE') return C.cli; if(k==='CNPJ') return C.cnpj||null; if(k==='UNIDADE') return U.uni;
+            if(k==='LINHA') return String(r.CATEGORIA||'').trim()||null;
+            if(k==='INSTALAÇÃO'||k==='PREV. ATUAL'||k==='PROX.') return toDate(r[k]);
+            if(k==='LOCAÇÃO R$'){ const v=r[k], num=Number(String(v).replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3})/g,'').replace(',','.'));
+              return v!==''&&v!=null&&!isNaN(num)&&/\d/.test(String(v))?num:(v||null); }
+            return r[k]===''||r[k]==null?null:r[k]; });
+          row.eachCell({includeEmpty:true},(c,n2)=>{ const k=XC[n2-1][0];
+            c.font={name:'Arial',size:9,color:{argb:ink}}; c.border=box; c.alignment={vertical:'middle',wrapText:true};
+            if(zebra%2) c.fill=fill('FFF8FAFC');
+            if(k==='INSTALAÇÃO'||k==='PREV. ATUAL'||k==='PROX.'){ c.numFmt='dd/mm/yyyy'; c.alignment={horizontal:'center'}; }
+            if(k==='_DIAS'||k==='CD PAT'||k==='SERIAL') c.alignment={horizontal:'center'};
+            if(k==='LOCAÇÃO R$'&&typeof c.value==='number') c.numFmt='"R$" #,##0.00';
+            if(k==='_STATUS'){ c.font={name:'Arial',size:9,bold:true,color:{argb:STC[st][1]}}; c.fill=fill(STC[st][0]); c.alignment={horizontal:'center'}; }
+            if(k==='_SIT'){ c.alignment={horizontal:'center'}; c.font={name:'Arial',size:9,bold:true,color:{argb:ativo(r)?teal:'FF475569'}}; }
+            else if(ina&&k!=='_STATUS') c.font={name:'Arial',size:9,italic:true,color:{argb:muted}}; });
+          zebra++; y2++; });
+      });
+      stRow(C.items,y2,'TOTAL · '+C.cli,true,'FFE2E8F0',ink); y2++;
+    });
 
     const buf=await wb.xlsx.writeBuffer();
     const a=document.createElement('a');
