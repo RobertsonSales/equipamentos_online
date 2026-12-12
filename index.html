@@ -463,6 +463,7 @@ tr.inativo td:first-child{box-shadow:inset 3px 0 0 #94a3b8}
   <a class="btn" href="https://patrimonio-ten.vercel.app/" target="_blank" rel="noopener" style="text-decoration:none" title="Gerenciador de Patrimônio">▦ Gerenciador</a>
   <a class="btn" href="https://controle-de-pecas-omega.vercel.app/" target="labmedic-controle-pecas" onclick="return abrirAppVizinho(event, this.href, 'labmedic-controle-pecas')" title="Controle de Peças — entrada e saída de peças de reposição para os equipamentos das unidades (abre em outra aba)" aria-label="Peças: abrir o Controle de Peças em outra aba">⚙ Peças</a>
   <button class="btn" onclick="reload('botao')" title="Buscar agora os dados atualizados">↻ Atualizar</button>
+  <button class="btn" onclick="openExtrato()" title="Extrato global do parque de equipamentos por linha de atuação — unidades hospitalares e clientes vinculados (respeita os filtros aplicados)">≣ Extrato Global</button>
   <button class="btn" onclick="openPdf()">⎙ Relatório PDF</button>
   <button class="btn" onclick="exportXlsx()" title="Baixar planilha Excel com os filtros e a busca atuais">▤ Planilha Excel</button>
   <button class="btn primary" onclick="openForm()">＋ Novo equipamento</button>
@@ -528,6 +529,53 @@ tr.inativo td:first-child{box-shadow:inset 3px 0 0 #94a3b8}
     </div>
   </div>
   <footer class="ir-foot"><span id="irExportStatus" role="status"></span><button class="btn" type="button" id="irPdf" disabled>Visualizar PDF (A4 horizontal)</button><button class="btn primary" type="button" id="irExcel" disabled>↓ Excel (.xlsx)</button></footer>
+</div></dialog>
+
+<style>
+/* ======================= EXTRATO GLOBAL ======================= */
+#extratoDlg{width:min(1150px,97vw);height:92vh;border:0;border-radius:14px;padding:0;background:var(--panel);color:var(--text)}
+#extratoDlg::backdrop{background:rgba(2,6,23,.65)}
+.ex-shell{display:flex;flex-direction:column;height:100%}
+.ex-head{padding:14px 20px;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center}
+.ex-head .ex-eyebrow{font-size:10px;letter-spacing:.14em;color:var(--brand);font-weight:800}
+.ex-head h2{margin:2px 0 0;font-size:18px}
+.ex-scroll{flex:1;overflow:auto;padding:14px 20px}
+.ex-cards{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.ex-card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 14px;min-width:110px}
+.ex-card span{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.ex-card strong{font-size:17px}
+.ex-meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-size:12px;color:var(--muted)}
+.ex-meta input{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:6px 10px;font:inherit}
+.ex-linha{margin-bottom:18px}
+.ex-linha>h3{display:flex;align-items:center;gap:10px;margin:0 0 6px;font-size:14px;flex-wrap:wrap}
+.ex-linha>h3 small{color:var(--muted);font-weight:500}
+.ex-wrap{border:1px solid var(--line);border-radius:10px;overflow:auto}
+#extratoDlg table{width:100%;border-collapse:collapse;font-size:12px}
+#extratoDlg th{background:var(--panel2);color:var(--muted);text-align:left;padding:7px 10px;position:sticky;top:0;z-index:1}
+#extratoDlg td{padding:6px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+#extratoDlg td.num,#extratoDlg th.num{text-align:center}
+#extratoDlg tr.ex-sub td{background:rgba(20,184,166,.08);font-weight:700}
+#extratoDlg tr.ex-tot td{background:var(--panel2);font-weight:800;border-top:2px solid var(--brand)}
+.ex-details summary{cursor:pointer;color:var(--muted);font-size:12px}
+.ex-details dl{margin:8px 0 0;display:grid;grid-template-columns:230px 1fr;gap:4px 14px;font-size:12px}
+.ex-details dt{color:var(--muted)}
+.ex-foot{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+#exStatus{margin-right:auto;font-size:12px;color:var(--muted)}#exStatus.error{color:#fda4af}
+#extratoDlg button:disabled{opacity:.45;cursor:not-allowed}
+</style>
+
+<dialog id="extratoDlg" aria-labelledby="exTitle"><div class="ex-shell">
+  <header class="ex-head"><div><div class="ex-eyebrow">GRUPO LABMEDIC · PATRIMÔNIO</div><h2 id="exTitle">Extrato Global do Parque de Equipamentos</h2></div><div class="spacer"></div><button type="button" class="btn" id="exClose" aria-label="Fechar extrato">✕</button></header>
+  <div class="ex-scroll">
+    <div class="ex-meta">
+      <span id="exEmissao"></span><span>·</span><span id="exEscopo"></span>
+      <label style="display:flex;align-items:center;gap:6px">Operador: <input id="exOperador" placeholder="Nome do operador (opcional)" style="min-width:210px"></label>
+    </div>
+    <section class="ex-cards" id="exCards" aria-label="Indicadores do extrato"></section>
+    <details id="exFiltros" class="ex-details"><summary>Critérios e fonte dos dados</summary><dl id="exCrit"></dl></details>
+    <div id="exLinhas"></div>
+  </div>
+  <footer class="ex-foot"><span id="exStatus" role="status"></span><button class="btn" type="button" id="exPdf">Visualizar PDF (A4 horizontal)</button><button class="btn primary" type="button" id="exExcel">↓ Excel (.xlsx)</button></footer>
 </div></dialog>
 
 <div id="ver">v10.0 · 26/10/2026</div>
@@ -734,7 +782,8 @@ function buildFilters(){
           <div class="fdd-list"></div>
         </div>
       </div>`).join('')
-      + `<div><label>Próx. preventiva de</label><input type="date" data-k="_de"></div><div><label>até</label><input type="date" data-k="_ate"></div><div class="ir-entry"><label>Relatório por instalação</label><button type="button" class="btn" id="openInstallReport" aria-haspopup="dialog" aria-controls="installReport">▦ Instalações no período</button></div>`;
+      + `<div><label>Próx. preventiva de</label><input type="date" data-k="_de"></div><div><label>até</label><input type="date" data-k="_ate"></div><div class="ir-entry"><label>Relatório por instalação</label><button type="button" class="btn" id="openInstallReport" aria-haspopup="dialog" aria-controls="installReport">▦ Instalações no período</button></div>`
+      + `<div class="ir-entry"><label>Extrato do parque</label><button type="button" class="btn" id="openExtrato" aria-haspopup="dialog" aria-controls="extratoDlg">≣ Extrato global</button></div>`;
     box.dataset.ready='1';
 
     box.querySelectorAll('input[type=date]').forEach(el=>el.onchange=()=>{ state.f[el.dataset.k]=el.value; buildFilters(); render(); });
@@ -1742,6 +1791,289 @@ reload().finally(()=>HERO.pronto());
   qid('irPdf').onclick=()=>run('PDF');qid('irExcel').onclick=()=>run('Excel');
 })();
 </script>
+<script>
+/* ======================= EXTRATO GLOBAL DO PARQUE =======================
+   Extrato consolidado do parque de equipamentos alocados nas unidades
+   hospitalares e nos clientes a elas vinculados, agrupado por LINHA DE
+   ATUAÇÃO → UNIDADE → CLIENTE, com subtotais e total geral. Usa sempre o
+   cenário atual do painel (filtros + busca aplicados). Visualização em
+   tela, PDF (jsPDF + autotable, cabeçalho/rodapé em todas as páginas) e
+   Excel (ExcelJS, abas Resumo e Extrato detalhado). */
+(()=>{
+  const qid=id=>document.getElementById(id), dlg=qid('extratoDlg');
+  const nf=new Intl.NumberFormat('pt-BR');
+  let snap=null, exporting=false, pvDoc=null, pvUrl='', pvName='';
+  const fonte=()=>qid('mode').textContent.replace(/^\s*●\s*/,'').trim();
+  const contaSt=list=>{const c={vencida:0,proxima:0,emdia:0,sem:0};list.forEach(r=>c[status(r)]++);c.ina=list.filter(r=>!ativo(r)).length;return c;};
+
+  function snapshot(){
+    const d=sorted(filtered());                       // sempre o cenário filtrado do painel
+    const Lmap=new Map();
+    d.forEach(r=>{
+      const lin=String(r.CATEGORIA||'').trim()||'Não informada';
+      const uni=String(r.UNIDADE||'').trim()||'Não informada';
+      const cli=String(r.CLIENTE||'').trim()||'Não informado';
+      if(!Lmap.has(lin)) Lmap.set(lin,{lin,unis:new Map(),items:[]});
+      const L=Lmap.get(lin); L.items.push(r);
+      if(!L.unis.has(uni)) L.unis.set(uni,{uni,clis:new Map(),items:[]});
+      const U=L.unis.get(uni); U.items.push(r);
+      if(!U.clis.has(cli)) U.clis.set(cli,{cli,cnpjs:new Set(),items:[]});
+      const C=U.clis.get(cli); C.items.push(r);
+      const cn=String(r.CNPJ||'').trim(); if(cn) C.cnpjs.add(cn);
+    });
+    const linhas=[...Lmap.values()].map(L=>{
+      const unidades=[...L.unis.values()].map(U=>({
+        uni:U.uni,
+        clientes:[...U.clis.values()].map(C=>({cli:C.cli,cnpj:[...C.cnpjs].join(' · '),n:C.items.length,st:contaSt(C.items),items:C.items})),
+        n:U.items.length, st:contaSt(U.items), items:U.items
+      }));
+      return {lin,unidades,n:L.items.length,st:contaSt(L.items),items:L.items};
+    });
+    const c=contaSt(d);
+    const metrics=[['Equipamentos',d.length],['Linhas de atuação',linhas.length],
+      ['Unidades',new Set(d.map(r=>String(r.UNIDADE||'').trim()||'Não informada')).size],
+      ['Clientes',new Set(d.map(r=>String(r.CLIENTE||'').trim()||'Não informado')).size],
+      ['Em dia',c.emdia],['Vencem em 30d',c.proxima],['Vencidas',c.vencida],['Inativos',c.ina]];
+    const filtros=(state.q?['Busca: '+state.q]:[]).concat(activeFilters().map(([k,l,t])=>l+': '+t));
+    return {d,linhas,metrics,filtros,now:new Date(),
+      escopo:filtros.length?'Conforme filtros e busca aplicados no painel':'Parque completo (sem filtros aplicados)'};
+  }
+
+  /* ---------- pré-visualização em tela ---------- */
+  function render(){
+    qid('exCards').innerHTML=snap.metrics.map(([l,v])=>'<div class="ex-card"><span>'+esc(l)+'</span><strong>'+nf.format(v)+'</strong></div>').join('');
+    qid('exEmissao').textContent='Emitido em '+snap.now.toLocaleString('pt-BR');
+    qid('exEscopo').textContent=snap.escopo+' · '+nf.format(snap.d.length)+' de '+nf.format(rows.length)+' registros · Fonte: '+fonte();
+    qid('exCrit').innerHTML=snap.filtros.map(f=>['Critério aplicado',f])
+      .concat([['Registros incluídos',nf.format(snap.d.length)+' de '+nf.format(rows.length)]])
+      .map(([k,v])=>'<div><dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd></div>').join('');
+    qid('exLinhas').innerHTML=snap.linhas.length?snap.linhas.map(L=>{
+      const nCli=L.unidades.reduce((a,U)=>a+U.clientes.length,0);
+      const corpo=L.unidades.map(U=>
+        U.clientes.map((C,j)=>'<tr><td>'+(j===0?esc(U.uni):'')+'</td><td>'+esc(C.cli)+'</td><td class="mono">'+esc(C.cnpj||'—')+'</td><td class="num">'+C.n+'</td><td class="num">'+C.st.emdia+'</td><td class="num">'+C.st.proxima+'</td><td class="num"'+(C.st.vencida?' style="color:#f87171;font-weight:700"':'')+'>'+C.st.vencida+'</td><td class="num">'+C.st.sem+'</td><td class="num"'+(C.st.ina?' style="color:#94a3b8;font-weight:700"':'')+'>'+C.st.ina+'</td></tr>').join('')
+        +'<tr class="ex-sub"><td colspan="3">Subtotal · '+esc(U.uni)+'</td><td class="num">'+U.n+'</td><td class="num">'+U.st.emdia+'</td><td class="num">'+U.st.proxima+'</td><td class="num">'+U.st.vencida+'</td><td class="num">'+U.st.sem+'</td><td class="num">'+U.st.ina+'</td></tr>'
+      ).join('')
+      +'<tr class="ex-tot"><td colspan="3">TOTAL · '+esc(L.lin)+'</td><td class="num">'+L.n+'</td><td class="num">'+L.st.emdia+'</td><td class="num">'+L.st.proxima+'</td><td class="num">'+L.st.vencida+'</td><td class="num">'+L.st.sem+'</td><td class="num">'+L.st.ina+'</td></tr>';
+      return '<section class="ex-linha"><h3><span class="pill st-emdia">LINHA DE ATUAÇÃO</span> '+esc(L.lin)+' <small>· '+nf.format(L.n)+' equipamento(s) · '+L.unidades.length+' unidade(s) · '+nCli+' cliente(s)</small></h3><div class="ex-wrap"><table><thead><tr><th>Unidade</th><th>Cliente</th><th>CNPJ</th><th class="num">Equip.</th><th class="num">Em dia</th><th class="num">30 dias</th><th class="num">Vencidas</th><th class="num">Sem data</th><th class="num">Inativos</th></tr></thead><tbody>'+corpo+'</tbody></table></div></section>';
+    }).join(''):'<div class="card">Nenhum registro no cenário atual.</div>';
+  }
+
+  function open(){ snap=snapshot(); render(); dlg.showModal(); dlg.querySelector('.ex-scroll').scrollTop=0; }
+  window.openExtrato=open;
+  document.addEventListener('click',e=>{ if(e.target.closest('#openExtrato')) open(); });
+  qid('exClose').onclick=()=>dlg.close();
+  dlg.addEventListener('click',e=>{ if(e.target===dlg) dlg.close(); });
+  const setBtns=()=>{ qid('exPdf').disabled=qid('exExcel').disabled=exporting||!snap; };
+  const operador=()=>qid('exOperador').value.trim();
+  const nomeBase=()=>'labmedic_extrato_global_'+snap.now.toISOString().slice(0,10);
+
+  async function run(kind){
+    if(exporting||!snap) return;
+    if(!snap.d.length){ toast('Nenhum registro no cenário atual — nada a exportar.'); return; }
+    exporting=true; setBtns();
+    const st=qid('exStatus'); st.classList.remove('error'); st.textContent='Gerando '+(kind==='pdf'?'PDF':'Excel')+'…';
+    try{
+      await new Promise(r=>setTimeout(r,25));
+      if(kind==='pdf') previewPdf(); else await generateExcel();
+      st.textContent=(kind==='pdf'?'PDF aberto para visualização':'Excel gerado')+' · '+nf.format(snap.d.length)+' registro(s).';
+    }catch(e){ console.error(e); st.textContent='Não foi possível gerar o arquivo. '+e.message; st.classList.add('error'); }
+    finally{ exporting=false; setBtns(); }
+  }
+
+  /* ---------- PDF (A4 horizontal) ---------- */
+  function generatePdf(){
+    if(!window.jspdf?.jsPDF) throw new Error('Biblioteca de PDF indisponível. Recarregue a página e tente novamente.');
+    const {jsPDF}=window.jspdf;
+    const doc=new jsPDF({orientation:'landscape',unit:'mm',format:'a4',compress:true});
+    const W=doc.internal.pageSize.getWidth(), H=doc.internal.pageSize.getHeight();
+    const ink=[15,23,42], teal=[13,148,136], muted=[100,116,139], line=[226,232,240];
+    const op=operador();
+    doc.setProperties({title:'GRUPO LABMEDIC — Extrato Global do Parque de Equipamentos',author:'Grupo Labmedic',subject:snap.escopo});
+    /* Cabeçalho institucional em TODAS as páginas */
+    const cabecalho=()=>{
+      doc.setFillColor(...ink); doc.rect(0,0,W,18,'F');
+      doc.setFillColor(...teal); doc.rect(0,18,W,.9,'F');
+      doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(12.5);
+      doc.text('GRUPO LABMEDIC',12,7.5);
+      doc.setFont('helvetica','normal'); doc.setFontSize(8.6);
+      doc.text('Extrato Global do Parque de Equipamentos · Unidades hospitalares e clientes vinculados, por linha de atuação',12,13.5);
+      doc.text('Emitido em '+snap.now.toLocaleString('pt-BR')+(op?'  ·  Operador: '+op:''),W-12,7.5,{align:'right'});
+      doc.text(snap.escopo,W-12,13.5,{align:'right'});
+    };
+    let y=26;
+    /* identificação */
+    doc.setFont('helvetica','bold'); doc.setFontSize(11); doc.setTextColor(...ink); doc.text('Identificação do extrato',12,y); y+=6;
+    doc.setFont('helvetica','normal'); doc.setFontSize(8.8); doc.setTextColor(51,65,85);
+    const meta=[['Emissão',snap.now.toLocaleString('pt-BR')],['Operador',op||'—'],['Escopo',snap.escopo],
+      ['Registros',nf.format(snap.d.length)+' de '+nf.format(rows.length)],
+      ['Fonte',fonte()],
+      ['Filtros aplicados',snap.filtros.length?snap.filtros.join('  ·  '):'Nenhum (visão completa)']];
+    meta.forEach(([k,v])=>{ const t=doc.splitTextToSize(k+': '+v,W-24); doc.text(t,12,y); y+=t.length*4.2; });
+    /* cartões de indicadores */
+    y+=2; const n=snap.metrics.length, bw=(W-24-(n-1)*3)/n;
+    snap.metrics.forEach(([l,v],i)=>{ const x=12+i*(bw+3);
+      doc.setFillColor(240,253,250); doc.roundedRect(x,y,bw,15,2,2,'F');
+      doc.setTextColor(...muted); doc.setFont('helvetica','normal'); doc.setFontSize(6.8); doc.text(l.toUpperCase(),x+3,y+5.5);
+      doc.setTextColor(...teal); doc.setFont('helvetica','bold'); doc.setFontSize(11.5); doc.text(nf.format(v),x+3,y+12.5); });
+    y+=20;
+    /* seções por linha de atuação */
+    const HHEAD=['Unidade','Cliente','CNPJ','Equip.','Em dia','30 dias','Vencidas','Sem data','Inativos'];
+    snap.linhas.forEach(L=>{
+      if(y>H-50){ doc.addPage(); y=26; }                       // quebra inteligente: título nunca órfão
+      doc.setFillColor(240,253,250); doc.rect(12,y-5,W-24,8,'F');
+      doc.setFillColor(...teal); doc.rect(12,y-5,1.2,8,'F');
+      doc.setTextColor(...ink); doc.setFont('helvetica','bold'); doc.setFontSize(10.5);
+      doc.text('LINHA DE ATUAÇÃO · '+L.lin,15,y);
+      const nCli=L.unidades.reduce((a,U)=>a+U.clientes.length,0);
+      doc.setFontSize(8); doc.setTextColor(...muted);
+      doc.text(nf.format(L.n)+' equipamento(s) · '+L.unidades.length+' unidade(s) · '+nCli+' cliente(s)',W-14,y,{align:'right'});
+      y+=8;
+      const body=[];
+      L.unidades.forEach(U=>{
+        U.clientes.forEach(C=>body.push([U.uni,C.cli,C.cnpj||'—',C.n,C.st.emdia,C.st.proxima,C.st.vencida,C.st.sem,C.st.ina]));
+        body.push([{content:'Subtotal · '+U.uni,colSpan:3,styles:{fontStyle:'bold',fillColor:[236,253,245],textColor:ink}},U.n,U.st.emdia,U.st.proxima,U.st.vencida,U.st.sem,U.st.ina]);
+      });
+      body.push([{content:'TOTAL · '+L.lin,colSpan:3,styles:{fontStyle:'bold',fillColor:ink,textColor:[255,255,255]}},L.n,L.st.emdia,L.st.proxima,L.st.vencida,L.st.sem,L.st.ina]);
+      doc.autoTable({startY:y,head:[HHEAD],body,theme:'grid',showHead:'everyPage',rowPageBreak:'avoid',
+        margin:{left:12,right:12,top:24,bottom:16},didDrawPage:cabecalho,
+        headStyles:{fillColor:[241,245,249],textColor:ink,fontSize:7.5,fontStyle:'bold',lineColor:[203,213,225],lineWidth:.2},
+        styles:{font:'helvetica',fontSize:7.5,textColor:ink,lineColor:line,lineWidth:.15,cellPadding:1.8,overflow:'linebreak'},
+        columnStyles:{0:{cellWidth:55},1:{cellWidth:70},2:{cellWidth:38},3:{halign:'center'},4:{halign:'center'},5:{halign:'center'},6:{halign:'center'},7:{halign:'center'},8:{halign:'center'}},
+        didParseCell:h=>{ if(h.section!=='body'||h.column.index<3) return; const v=parseFloat(h.cell.raw)||0;
+          if(h.column.index===6&&v>0){ h.cell.styles.textColor=[185,28,28]; h.cell.styles.fontStyle='bold'; } } });
+      y=doc.lastAutoTable.finalY+9;
+      /* detalhamento dos equipamentos da linha */
+      if(y>H-60){ doc.addPage(); y=26; }
+      doc.setFont('helvetica','bold'); doc.setFontSize(9); doc.setTextColor(...ink); doc.text('Equipamentos da linha',12,y); y+=3;
+      doc.autoTable({startY:y,head:[['Equipamento','Serial','Patrim.','Unidade','Cliente','Últ. prev.','Próx. prev.','Dias','Status','Situação']],
+        body:L.items.map(r=>[String(r.EQUIPAMENTO||'—'),String(r.SERIAL??'—'),String(r['CD PAT']??'—'),String(r.UNIDADE||'—'),String(r.CLIENTE||'—'),br(r['PREV. ATUAL']),br(r['PROX.']),days(r['PROX.'])??'—',ST[status(r)],SIT[sitOf(r)]]),
+        theme:'striped',showHead:'everyPage',rowPageBreak:'avoid',margin:{left:12,right:12,top:24,bottom:16},didDrawPage:cabecalho,
+        headStyles:{fillColor:[30,41,59],fontSize:7},styles:{font:'helvetica',fontSize:7,cellPadding:1.5,overflow:'linebreak'},alternateRowStyles:{fillColor:[248,250,252]},
+        columnStyles:{5:{halign:'center'},6:{halign:'center'},7:{halign:'center'},8:{halign:'center',fontStyle:'bold'},9:{halign:'center'}},
+        didParseCell:h=>{ if(h.section!=='body') return; const raw=h.row.raw, v=raw[8], ina=raw[9]===SIT.inativo;
+          if(h.column.index===8) h.cell.styles.textColor=v===ST.vencida?[185,28,28]:v===ST.proxima?[180,83,9]:v===ST.emdia?[21,128,61]:[100,116,139];
+          if(ina) h.cell.styles.textColor=[148,163,184]; }});
+      y=doc.lastAutoTable.finalY+11;
+    });
+    /* rodapé com numeração completa em todas as páginas */
+    const pages=doc.getNumberOfPages();
+    for(let p=1;p<=pages;p++){ doc.setPage(p);
+      doc.setDrawColor(...line); doc.setLineWidth(.2); doc.line(12,H-10,W-12,H-10);
+      doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(...muted);
+      doc.text('GRUPO LABMEDIC · Gestão de Equipamentos · Extrato Global do Parque'+(op?' · Operador: '+op:''),12,H-6);
+      doc.text('Página '+p+' de '+pages,W-12,H-6,{align:'right'}); }
+    return doc;
+  }
+
+  let pvEl=null;
+  function previewPdf(){
+    if(!pvEl){
+      pvEl=document.createElement('dialog'); pvEl.id='exPdfPv'; pvEl.setAttribute('aria-label','Pré-visualização do PDF do extrato');
+      pvEl.style.cssText='width:min(1100px,96vw);height:92vh;padding:0;border:0;border-radius:12px;display:none;flex-direction:column;overflow:hidden';
+      pvEl.innerHTML='<div style="display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #e2e8f0"><strong style="flex:1">Pré-visualização do PDF · GRUPO LABMEDIC — Extrato Global</strong><button type="button" class="btn primary" id="exPvDown">↓ Baixar PDF</button><button type="button" class="btn" id="exPvClose">Fechar</button></div><iframe id="exPvFrame" title="PDF" style="flex:1;border:0;width:100%"></iframe>';
+      document.body.appendChild(pvEl);
+      pvEl.addEventListener('close',()=>{ pvEl.style.display='none'; if(pvUrl){ URL.revokeObjectURL(pvUrl); pvUrl=''; } qid('exPvFrame').src='about:blank'; });
+      pvEl.querySelector('#exPvClose').onclick=()=>pvEl.close();
+      pvEl.querySelector('#exPvDown').onclick=()=>pvDoc&&pvDoc.save(pvName);
+    }
+    pvDoc=generatePdf(); pvName=nomeBase()+'.pdf';
+    pvUrl=URL.createObjectURL(pvDoc.output('blob')); qid('exPvFrame').src=pvUrl;
+    pvEl.style.display='flex'; pvEl.showModal();
+  }
+
+  /* ---------- Excel (ExcelJS) ---------- */
+  async function generateExcel(){
+    if(!window.ExcelJS) throw new Error('Biblioteca Excel indisponível. Recarregue a página e tente novamente.');
+    const wb=new ExcelJS.Workbook(); wb.creator='GRUPO LABMEDIC · Gestão de Equipamentos'; wb.created=snap.now;
+    const ink='FF0F172A', teal='FF0F766E', stroke='FFE2E8F0', muted='FF64748B';
+    const STC={vencida:['FFFEE2E2','FFB91C1C'],proxima:['FFFEF3C7','FFB45309'],emdia:['FFDCFCE7','FF15803D'],sem:['FFF1F5F9','FF64748B']};
+    const fill=c=>({type:'pattern',pattern:'solid',fgColor:{argb:c}});
+    const F={name:'Arial',size:10}, thin={style:'thin',color:{argb:stroke}}, box={top:thin,left:thin,bottom:thin,right:thin};
+    const op=operador();
+    const banner=(ws,text,sub,cols)=>{
+      ws.mergeCells(1,1,1,cols); const c=ws.getCell(1,1); c.value=text;
+      c.font={name:'Arial',size:16,bold:true,color:{argb:'FFFFFFFF'}}; c.fill=fill(ink); c.alignment={vertical:'middle',indent:1}; ws.getRow(1).height=32;
+      ws.mergeCells(2,1,2,cols); const s=ws.getCell(2,1); s.value=sub;
+      s.font={name:'Arial',size:10,italic:true,color:{argb:teal}}; s.alignment={vertical:'middle',indent:1}; ws.getRow(2).height=22;
+    };
+
+    /* Aba 1: Resumo */
+    const rs=wb.addWorksheet('Resumo',{views:[{showGridLines:false}],properties:{tabColor:{argb:teal}}});
+    rs.columns=[{width:40},{width:16},{width:16},{width:16},{width:16},{width:16},{width:16},{width:16}];
+    banner(rs,'GRUPO LABMEDIC  |  EXTRATO GLOBAL DO PARQUE DE EQUIPAMENTOS','Unidades hospitalares e clientes vinculados · por linha de atuação · '+snap.escopo,8);
+    let y=4;
+    [['Emissão',snap.now.toLocaleString('pt-BR')],['Operador',op||'—'],['Fonte',fonte()],
+     ['Registros',nf.format(snap.d.length)+' de '+nf.format(rows.length)],
+     ['Filtros aplicados',snap.filtros.length?snap.filtros.join('  ·  '):'Nenhum (visão completa)']]
+      .forEach(([k,v])=>{ const a=rs.getCell(y,1), b=rs.getCell(y,2); rs.mergeCells(y,2,y,8);
+        a.value=k; b.value=v; a.font={...F,bold:true}; b.font=F; a.fill=fill('FFF0FDFA'); [a,b].forEach(x=>x.border=box); y++; });
+    y++;
+    rs.getCell(y,1).value='Indicador'; rs.getCell(y,2).value='Valor';
+    rs.getRow(y).eachCell(c=>{ c.font={name:'Arial',size:10,bold:true,color:{argb:'FFFFFFFF'}}; c.fill=fill(ink); c.border=box; }); y++;
+    snap.metrics.forEach(([k,v],i)=>{ const row=rs.getRow(y); row.values=[k,v];
+      row.eachCell(c=>{ c.font=F; c.border=box; if(i%2) c.fill=fill('FFF8FAFC'); }); row.getCell(2).alignment={horizontal:'center'}; y++; });
+    y++;
+    rs.getCell(y,1).value='SÍNTESE POR LINHA DE ATUAÇÃO'; rs.getCell(y,1).font={name:'Arial',size:11,bold:true,color:{argb:ink}}; y++;
+    const hh=rs.getRow(y); hh.values=['Linha de atuação','Unid.','Clientes','Equip.','Em dia','30 dias','Vencidas','Inativos'];
+    hh.eachCell(c=>{ c.font={name:'Arial',size:10,bold:true,color:{argb:'FFFFFFFF'}}; c.fill=fill(ink); c.border=box; c.alignment={horizontal:'center',vertical:'middle'}; }); y++;
+    const first=y;
+    snap.linhas.forEach((L,i)=>{ const nCli=L.unidades.reduce((a,U)=>a+U.clientes.length,0);
+      const row=rs.getRow(y); row.values=[L.lin,L.unidades.length,nCli,L.n,L.st.emdia,L.st.proxima,L.st.vencida,L.st.ina];
+      row.eachCell({includeEmpty:true},(c,n2)=>{ c.font=F; c.border=box; if(n2>1) c.alignment={horizontal:'center'}; if(i%2) c.fill=fill('FFF8FAFC'); }); y++; });
+    if(snap.linhas.length){ const t=rs.getRow(y); t.getCell(1).value='TOTAL';
+      ['B','C','D','E','F','G','H'].forEach((col,i)=>t.getCell(i+2).value={formula:'SUM('+col+first+':'+col+(y-1)+')'});
+      t.eachCell(c=>{ c.font={...F,bold:true}; c.border={...box,top:{style:'medium',color:{argb:ink}}}; c.fill=fill('FFE2E8F0'); });
+      [2,3,4,5,6,7,8].forEach(n2=>t.getCell(n2).alignment={horizontal:'center'}); }
+
+    /* Aba 2: Extrato detalhado */
+    const XC=[['LINHA','Linha de atuação',24],['UNIDADE','Unidade',34],['CLIENTE','Cliente',40],['CNPJ','CNPJ',20],['EQUIPAMENTO','Equipamento',26],['SERIAL','Serial',18],['CD PAT','Patrimônio',13],['REGIÃO','Região',16],['INSTALAÇÃO','Instalação',13],['PREV. ATUAL','Últ. preventiva',15],['PROX.','Próx. preventiva',16],['_DIAS','Dias p/ próx.',12],['_STATUS','Status preventiva',16],['_SIT','Situação',11],['RESPONSAVÉL','Responsável',18],['LOCAÇÃO R$','Locação (R$)',15]];
+    const ws=wb.addWorksheet('Extrato detalhado',{
+      views:[{state:'frozen',ySplit:4,xSplit:5,showGridLines:false}],properties:{tabColor:{argb:teal}},
+      pageSetup:{orientation:'landscape',paperSize:9,fitToPage:true,fitToWidth:1,fitToHeight:0,printTitlesRow:'4:4'},
+      headerFooter:{oddHeader:'&L&"Arial,Bold"&12GRUPO LABMEDIC — Extrato Global do Parque de Equipamentos&R&"Arial"&9Emitido em '+snap.now.toLocaleString('pt-BR'),
+                    oddFooter:'&L&"Arial"&8Gestão de Equipamentos'+(op?' · Operador: '+op:'')+' · '+snap.escopo+'&R&"Arial"&8Página &P de &N'}});
+    ws.columns=XC.map(([, ,w])=>({width:w}));
+    banner(ws,'GRUPO LABMEDIC  |  EXTRATO GLOBAL DO PARQUE DE EQUIPAMENTOS','Detalhamento por linha de atuação, unidade e cliente · '+snap.escopo,XC.length);
+    ws.mergeCells(3,1,3,XC.length); const fl=ws.getCell(3,1);
+    fl.value='Filtros: '+(snap.filtros.length?snap.filtros.join('  ·  '):'Nenhum (visão completa)');
+    fl.font={name:'Arial',size:9,color:{argb:ink}}; fl.alignment={indent:1};
+    const h=ws.getRow(4); h.values=XC.map(([,l])=>l); h.height=28;
+    h.eachCell(c=>{ c.font={name:'Arial',size:10,bold:true,color:{argb:'FFFFFFFF'}}; c.fill=fill(ink); c.border=box; c.alignment={vertical:'middle',horizontal:'center',wrapText:true}; });
+    const toDate=s2=>{ const x=pd(s2); return x?new Date(Date.UTC(x.getFullYear(),x.getMonth(),x.getDate())):null; };
+    const flat=[];
+    snap.linhas.forEach(L=>L.unidades.forEach(U=>U.clientes.forEach(C=>C.items.forEach(r=>flat.push({lin:L.lin,uni:U.uni,cli:C.cli,cnpj:C.cnpj,r})))));
+    flat.forEach((o,i)=>{ const r=o.r, st=status(r), row=ws.getRow(5+i);
+      row.values=XC.map(([k])=>{
+        if(k==='_DIAS') return days(r['PROX.']);
+        if(k==='_STATUS') return ST[st];
+        if(k==='_SIT') return SIT[sitOf(r)];
+        if(k==='LINHA') return o.lin; if(k==='UNIDADE') return o.uni; if(k==='CLIENTE') return o.cli; if(k==='CNPJ') return o.cnpj||null;
+        if(k==='INSTALAÇÃO'||k==='PREV. ATUAL'||k==='PROX.') return toDate(r[k]);
+        if(k==='LOCAÇÃO R$'){ const v=r[k], num=Number(String(v).replace(/[^\d,.-]/g,'').replace(/\.(?=\d{3})/g,'').replace(',','.'));
+          return v!==''&&v!=null&&!isNaN(num)&&/\d/.test(String(v))?num:(v||null); }
+        return r[k]===''||r[k]==null?null:r[k]; });
+      row.eachCell({includeEmpty:true},(c,n2)=>{ const k=XC[n2-1][0];
+        c.font={name:'Arial',size:9,color:{argb:ink}}; c.border=box; c.alignment={vertical:'middle',wrapText:true};
+        if(i%2) c.fill=fill('FFF8FAFC');
+        if(k==='INSTALAÇÃO'||k==='PREV. ATUAL'||k==='PROX.'){ c.numFmt='dd/mm/yyyy'; c.alignment={horizontal:'center'}; }
+        if(k==='_DIAS'||k==='CD PAT'||k==='SERIAL') c.alignment={horizontal:'center'};
+        if(k==='LOCAÇÃO R$'&&typeof c.value==='number') c.numFmt='"R$" #,##0.00';
+        if(k==='_STATUS'){ c.font={name:'Arial',size:9,bold:true,color:{argb:STC[st][1]}}; c.fill=fill(STC[st][0]); c.alignment={horizontal:'center'}; }
+        if(k==='_SIT'){ c.alignment={horizontal:'center'}; c.font={name:'Arial',size:9,bold:true,color:{argb:ativo(r)?teal:'FF475569'}}; }
+        else if(!ativo(r)&&k!=='_STATUS') c.font={name:'Arial',size:9,italic:true,color:{argb:muted}}; }); });
+    ws.autoFilter={from:{row:4,column:1},to:{row:Math.max(4,4+flat.length),column:XC.length}};
+
+    const buf=await wb.xlsx.writeBuffer();
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    a.download=nomeBase()+'.xlsx'; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+  }
+
+  qid('exPdf').onclick=()=>run('pdf');
+  qid('exExcel').onclick=()=>run('excel');
+})();
+</script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"4edd5f8ec12a48cfa682ab8261b80a79","spa":2}' crossorigin="anonymous"></script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"4edd5f8ec12a48cfa682ab8261b80a79","spa":2}' crossorigin="anonymous"></script>
 </body>
 </html>
