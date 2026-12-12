@@ -1827,7 +1827,7 @@ reload().finally(()=>HERO.pronto());
         clientes:[...U.clis.values()].map(C=>({cli:C.cli,cnpj:[...C.cnpjs].join(' · '),n:C.items.length,st:contaSt(C.items),items:C.items})),
         n:U.items.length, st:contaSt(U.items), items:U.items
       }));
-      return {lin,unidades,n:L.items.length,st:contaSt(L.items),items:L.items};
+      return {lin:L.lin,unidades,n:L.items.length,st:contaSt(L.items),items:L.items};
     });
     const c=contaSt(d);
     const metrics=[['Equipamentos',d.length],['Linhas de atuação',linhas.length],
