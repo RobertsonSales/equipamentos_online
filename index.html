@@ -2147,9 +2147,10 @@ reload().finally(()=>HERO.pronto());
 <div class="modal" id="mCt" role="dialog" aria-modal="true" aria-labelledby="ctT"><div class="box">
  <div class="hd"><div><b id="ctT">Contratos de aluguel e comodato</b></div><button class="btn sm" style="margin-left:auto" onclick="closeM('mCt')">Fechar</button></div>
  <div class="ct">
-  <div class="ct-row"><button class="btn sm" id="ctBack">Trocar unidade</button><input id="ctQ" autocomplete="off"></div>
+  <div class="ct-row"><input id="ctU" autocomplete="off" placeholder="Buscar unidade ou cliente" aria-label="Buscar unidade ou cliente"><button class="btn sm" id="ctClear">Limpar busca</button></div>
+  <div class="ct-row" id="ctRowQ"><input id="ctQ" autocomplete="off" placeholder="Buscar equipamento, serial, patrimônio ou setor" aria-label="Buscar equipamento"></div>
   <div id="ctTools" class="ct-row"><select id="ctF" aria-label="Filtrar por marcação"><option value="">Todas as marcações</option><option value="ALUGUEL">Aluguel</option><option value="COMODATO">Comodato</option><option value="-">Sem marcação</option><option value="MIN">Com consumo mínimo</option></select>
-   <span>Marcar os exibidos:</span><button class="btn sm" data-all="ALUGUEL">Aluguel</button><button class="btn sm" data-all="COMODATO">Comodato</button><button class="btn sm" data-all="">Limpar</button></div>
+   <span>Marcar os exibidos:</span><button class="btn sm" data-all="ALUGUEL">Aluguel</button><button class="btn sm" data-all="COMODATO">Comodato</button><button class="btn sm" data-all="">Desmarcar</button></div>
   <div id="ctCats" class="ct-row"></div><div id="ctSum" role="status"></div><div id="ctList" class="ct-list"></div>
  </div>
  <div class="ft"><button class="btn" id="ctPdf">Visualizar PDF</button><button class="btn primary" id="ctSave">Salvar marcações</button></div>
@@ -2176,14 +2177,18 @@ function set(r,p){
   same?draft.delete(r.ID):draft.set(r.ID,v);
 }
 function foot(){el('ctSave').disabled=saving||!draft.size; el('ctSave').textContent=saving?'Salvando…':draft.size?`Salvar marcações (${draft.size})`:'Salvar marcações';}
+function units(q){
+  const m=new Map(); rows.filter(eleg).forEach(r=>{const k=key(r);(m.get(k)||m.set(k,[]).get(k)).push(r);});
+  return [...m].map(([k,a])=>{const [c,u]=k.split('|');return {k,c,u,a,s:pontuar(u,c,q)};}).filter(x=>x.s>0).sort((a,b)=>b.s-a.s||a.u.localeCompare(b.u,'pt-BR'));
+}
+function choose(k){unit=k;cats.clear();el('ctQ').value='';el('ctF').value='';draw();el('ctList').scrollTop=0;}
+function reset(){unit=null;cats.clear();el('ctU').value=el('ctQ').value=el('ctF').value='';draw();el('ctList').scrollTop=0;}
 function draw(){
   const q=el('ctQ').value, L=el('ctList');
-  ['ctBack','ctTools','ctCats','ctPdf'].forEach(i=>el(i).style.display=unit?'':'none');
-  el('ctQ').placeholder=unit?'Buscar equipamento, serial, patrimônio ou setor':'Buscar unidade ou cliente';
+  ['ctRowQ','ctTools','ctCats','ctPdf'].forEach(i=>el(i).style.display=unit?'':'none');
   foot();
   if(!unit){
-    const m=new Map(); rows.filter(eleg).forEach(r=>{const k=key(r);(m.get(k)||m.set(k,[]).get(k)).push(r);});
-    const list=[...m].map(([k,a])=>{const [c,u]=k.split('|');return {k,c,u,a,s:pontuar(u,c,q)};}).filter(x=>x.s>0).sort((a,b)=>b.s-a.s||a.u.localeCompare(b.u,'pt-BR'));
+    const q=el('ctU').value, list=units(q);
     el('ctSum').textContent=`${list.length} unidade(s). Escolha uma para marcar os equipamentos.`;
     L.innerHTML=list.map(x=>`<button class="ct-u" data-u="${esc(x.k)}"><span>${destacar(x.u,q)}<small>${destacar(x.c,q)}</small></span><span>${x.a.length} equip. · ${x.a.filter(r=>val(r).t).length} marcado(s)</span></button>`).join('')||'<div class="ct-u">Nenhuma unidade encontrada. Tente outro trecho do nome.</div>';
     return;
@@ -2199,13 +2204,15 @@ function draw(){
 }
 const find=e=>rows.find(r=>r.ID===e.target.closest('.ct-e')?.dataset.id);
 el('ctList').onclick=e=>{
-  const u=e.target.closest('[data-u]'); if(u){unit=u.dataset.u;cats.clear();el('ctQ').value='';el('ctF').value='';return draw();}
+  const u=e.target.closest('[data-u]'); if(u){el('ctU').value=u.dataset.u.split('|')[1];return choose(u.dataset.u);}
   const b=e.target.closest('[data-t]'); if(b&&!saving){const r=find(e);set(r,{t:val(r).t===b.dataset.t?'':b.dataset.t});draw();}
 };
 el('ctList').onchange=e=>{if(e.target.type==='checkbox'){set(find(e),{m:e.target.checked});draw();}};
 el('ctList').oninput=e=>{if(e.target.type!=='checkbox'){set(find(e),{q:e.target.value});foot();}};
 el('ctQ').oninput=el('ctF').onchange=draw;
-el('ctBack').onclick=()=>{unit=null;el('ctQ').value='';draw();};
+el('ctClear').onclick=()=>{reset();el('ctU').focus();};
+el('ctU').oninput=()=>{const q=el('ctU').value.trim(), l=units(q); unit=null; q.length>=3&&l.length===1?choose(l[0].k):draw();};
+el('ctU').onkeydown=e=>{if(e.key==='Enter'&&!unit){const x=units(el('ctU').value)[0]; if(x){el('ctU').value=x.u;choose(x.k);}}};
 el('ctCats').onclick=e=>{const x=e.target.dataset.cat;if(x){cats.has(x)?cats.delete(x):cats.add(x);draw();}};
 el('ctTools').onclick=e=>{const t=e.target.dataset.all;if(t===undefined||saving)return;const d=shown();
   if(d.length&&confirm(`${t?'Marcar como '+t.toLowerCase():'Limpar a marcação de'} ${d.length} equipamento(s)?`)){d.forEach(r=>set(r,{t}));draw();}};
@@ -2254,7 +2261,7 @@ el('ctPdf').onclick=()=>{
   if(!window.jspdf) return toast('Biblioteca de PDF indisponível. Recarregue a página.');
   pdfDoc=pdf(); pdfName='contratos_'+norm(unit.split('|')[1]).replace(/\W+/g,'-'); el('pdfFrame').src=pdfDoc.output('bloburl'); el('mPdf').classList.add('open');
 };
-window.openContratos=()=>{draw();el('mCt').classList.add('open');};
+window.openContratos=()=>{reset();el('mCt').classList.add('open');};
 addEventListener('beforeunload',e=>{if(draft.size)e.preventDefault();});
 })();
 </script>
