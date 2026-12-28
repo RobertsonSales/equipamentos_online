@@ -464,6 +464,7 @@ tr.inativo td:first-child{box-shadow:inset 3px 0 0 #94a3b8}
   <a class="btn" href="https://controle-de-pecas-omega.vercel.app/" target="labmedic-controle-pecas" onclick="return abrirAppVizinho(event, this.href, 'labmedic-controle-pecas')" title="Controle de Peças — entrada e saída de peças de reposição para os equipamentos das unidades (abre em outra aba)" aria-label="Peças: abrir o Controle de Peças em outra aba">⚙ Peças</a>
   <button class="btn" onclick="reload('botao')" title="Buscar agora os dados atualizados">↻ Atualizar</button>
   <button class="btn" onclick="openExtrato()" title="Extrato global do parque de equipamentos por linha de atuação — unidades hospitalares e clientes vinculados (respeita os filtros aplicados)">≣ Extrato Global</button>
+  <button class="btn" onclick="openContratos()">⇄ Contratos</button>
   <button class="btn" onclick="openPdf()">⎙ Relatório PDF</button>
   <button class="btn" onclick="exportXlsx()" title="Baixar planilha Excel com os filtros e a busca atuais">▤ Planilha Excel</button>
   <button class="btn primary" onclick="openForm()">＋ Novo equipamento</button>
@@ -1359,8 +1360,9 @@ function buildPdf(){
     doc.text('Relatório gerado automaticamente · Fonte: Google Sheets – Patrimônio aferido',14,H-5.5); doc.text(`Página ${i} de ${pages}`,W-14,H-5.5,{align:'right'}); }
   return doc;
 }
-function openPdf(){ busy(true); setTimeout(()=>{ pdfDoc=buildPdf(); $('#pdfFrame').src=pdfDoc.output('bloburl'); $('#mPdf').classList.add('open'); busy(false); },30); }
-function downloadPdf(){ pdfDoc && pdfDoc.save(`patrimonio_${new Date().toISOString().slice(0,10)}.pdf`); }
+let pdfName='patrimonio';
+function openPdf(){ pdfName='patrimonio'; busy(true); setTimeout(()=>{ pdfDoc=buildPdf(); $('#pdfFrame').src=pdfDoc.output('bloburl'); $('#mPdf').classList.add('open'); busy(false); },30); }
+function downloadPdf(){ pdfDoc && pdfDoc.save(`${pdfName}_${new Date().toISOString().slice(0,10)}.pdf`); }
 
 /* ======================= PÁGINA INICIAL (carrossel + resumo) =======================
    Fotos livres buscadas em tempo real no Wikimedia Commons (API aberta, sem chave). Só entram imagens com licença livre
@@ -2125,6 +2127,135 @@ reload().finally(()=>HERO.pronto());
 
   qid('exPdf').onclick=()=>run('pdf');
   qid('exExcel').onclick=()=>run('excel');
+})();
+</script>
+<style>
+#mCt{z-index:49;padding:24px 12px}#mCt .box{width:min(1120px,100%)}
+.ct{padding:16px 20px;display:flex;flex-direction:column;gap:12px}
+.ct input,.ct select{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 10px;min-width:0}
+.ct-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.ct-row>input{flex:1 1 240px}
+.ct-list{max-height:52vh;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.ct-u,.ct-e{display:grid;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.ct-u{grid-template-columns:1fr auto;width:100%;background:none;border-width:0 0 1px;text-align:left;cursor:pointer}.ct-u:hover{background:var(--panel2)}
+.ct-e{grid-template-columns:minmax(200px,1fr) auto 250px;border-left:4px solid transparent}
+.ct-e.ALUGUEL{border-left-color:var(--brand2)}.ct-e.COMODATO{border-left-color:var(--brand)}
+.ct small{color:var(--muted);display:block}.ct mark{background:#f59e0b55;color:inherit}
+.ct .on{background:var(--brand);border-color:var(--brand);color:#04131a}
+.ct-min{display:flex;gap:8px;align-items:center}.ct-min input[type=text],.ct-min input:not([type]){width:130px}
+@media(max-width:760px){.ct-e{grid-template-columns:1fr}}
+</style>
+<div class="modal" id="mCt" role="dialog" aria-modal="true" aria-labelledby="ctT"><div class="box">
+ <div class="hd"><div><b id="ctT">Contratos de aluguel e comodato</b></div><button class="btn sm" style="margin-left:auto" onclick="closeM('mCt')">Fechar</button></div>
+ <div class="ct">
+  <div class="ct-row"><button class="btn sm" id="ctBack">Trocar unidade</button><input id="ctQ" autocomplete="off"></div>
+  <div id="ctTools" class="ct-row"><select id="ctF" aria-label="Filtrar por marcação"><option value="">Todas as marcações</option><option value="ALUGUEL">Aluguel</option><option value="COMODATO">Comodato</option><option value="-">Sem marcação</option><option value="MIN">Com consumo mínimo</option></select>
+   <span>Marcar os exibidos:</span><button class="btn sm" data-all="ALUGUEL">Aluguel</button><button class="btn sm" data-all="COMODATO">Comodato</button><button class="btn sm" data-all="">Limpar</button></div>
+  <div id="ctCats" class="ct-row"></div><div id="ctSum" role="status"></div><div id="ctList" class="ct-list"></div>
+ </div>
+ <div class="ft"><button class="btn" id="ctPdf">Visualizar PDF</button><button class="btn primary" id="ctSave">Salvar marcações</button></div>
+</div></div>
+<script>
+(()=>{
+const K=['TIPO CONTRATO','CONSUMO MÍNIMO','QTD. MÍNIMA'], draft=new Map();
+let unit=null, cats=new Set(), saving=false;
+const el=id=>document.getElementById(id);
+const eleg=r=>!/^(perif|auxil|deion|impres)/.test(norm(r.CATEGORIA));
+const key=r=>(r.CLIENTE||'—')+'|'+(r.UNIDADE||'—');
+const val=r=>draft.get(r.ID)||{t:r[K[0]]||'',m:r[K[1]]==='SIM',q:r[K[2]]||''};
+const inUnit=()=>rows.filter(r=>eleg(r)&&key(r)===unit);
+function shown(){
+  const q=el('ctQ').value, f=el('ctF').value;
+  return inUnit().filter(r=>{const v=val(r);
+    return (!cats.size||cats.has(r.CATEGORIA||'—')) && (!f||(f==='MIN'?v.m:f==='-'?!v.t:v.t===f))
+      && pontuar(r.EQUIPAMENTO||'',[r.SERIAL,r['CD PAT'],r.SETOR,r.CATEGORIA].join(' '),q)>0;
+  }).sort((a,b)=>String(a.CATEGORIA).localeCompare(b.CATEGORIA,'pt-BR')||String(a.EQUIPAMENTO).localeCompare(b.EQUIPAMENTO,'pt-BR'));
+}
+function set(r,p){
+  const v={...val(r),...p}; if(!v.t){v.m=false;} if(!v.m)v.q='';
+  const same=v.t===(r[K[0]]||'')&&v.m===(r[K[1]]==='SIM')&&v.q===(r[K[2]]||'');
+  same?draft.delete(r.ID):draft.set(r.ID,v);
+}
+function foot(){el('ctSave').disabled=saving||!draft.size; el('ctSave').textContent=saving?'Salvando…':draft.size?`Salvar marcações (${draft.size})`:'Salvar marcações';}
+function draw(){
+  const q=el('ctQ').value, L=el('ctList');
+  ['ctBack','ctTools','ctCats','ctPdf'].forEach(i=>el(i).style.display=unit?'':'none');
+  el('ctQ').placeholder=unit?'Buscar equipamento, serial, patrimônio ou setor':'Buscar unidade ou cliente';
+  foot();
+  if(!unit){
+    const m=new Map(); rows.filter(eleg).forEach(r=>{const k=key(r);(m.get(k)||m.set(k,[]).get(k)).push(r);});
+    const list=[...m].map(([k,a])=>{const [c,u]=k.split('|');return {k,c,u,a,s:pontuar(u,c,q)};}).filter(x=>x.s>0).sort((a,b)=>b.s-a.s||a.u.localeCompare(b.u,'pt-BR'));
+    el('ctSum').textContent=`${list.length} unidade(s). Escolha uma para marcar os equipamentos.`;
+    L.innerHTML=list.map(x=>`<button class="ct-u" data-u="${esc(x.k)}"><span>${destacar(x.u,q)}<small>${destacar(x.c,q)}</small></span><span>${x.a.length} equip. · ${x.a.filter(r=>val(r).t).length} marcado(s)</span></button>`).join('')||'<div class="ct-u">Nenhuma unidade encontrada. Tente outro trecho do nome.</div>';
+    return;
+  }
+  const all=inUnit(), d=shown(), n=t=>all.filter(r=>val(r).t===t).length, [c,u]=unit.split('|');
+  el('ctSum').innerHTML=`<b>${esc(u)}</b><small>${esc(c)}</small>${d.length} de ${all.length} exibido(s) · Aluguel ${n('ALUGUEL')} · Comodato ${n('COMODATO')} · Consumo mínimo ${all.filter(r=>val(r).m).length}`;
+  el('ctCats').innerHTML=[...new Set(all.map(r=>r.CATEGORIA||'—'))].sort().map(x=>`<button class="btn sm ${cats.has(x)?'on':''}" data-cat="${esc(x)}" aria-pressed="${cats.has(x)}">${esc(x)} (${all.filter(r=>(r.CATEGORIA||'—')===x).length})</button>`).join('');
+  const top=L.scrollTop;
+  L.innerHTML=d.map(r=>{const v=val(r);return `<div class="ct-e ${v.t}" data-id="${esc(r.ID)}"><div>${destacar(r.EQUIPAMENTO||'—',q)}${ativo(r)?'':' (inativo)'}<small>${esc(r.CATEGORIA||'—')} · Série ${destacar(r.SERIAL||'—',q)} · Pat. ${destacar(r['CD PAT']||'—',q)}${r.SETOR?' · '+destacar(r.SETOR,q):''}</small></div>
+   <div class="ct-row">${['ALUGUEL','COMODATO'].map(t=>`<button class="btn sm ${v.t===t?'on':''}" data-t="${t}" aria-pressed="${v.t===t}">${t==='ALUGUEL'?'Aluguel':'Comodato'}</button>`).join('')}</div>
+   <div class="ct-min"><label><input type="checkbox" ${v.m?'checked':''} ${v.t?'':'disabled'}> Consumo mínimo</label>${v.m?`<input value="${esc(v.q)}" placeholder="Ex.: 500/mês" aria-label="Quantidade mínima">`:''}</div></div>`}).join('')||'<div class="ct-u">Nenhum equipamento com esses filtros.</div>';
+  L.scrollTop=top;
+}
+const find=e=>rows.find(r=>r.ID===e.target.closest('.ct-e')?.dataset.id);
+el('ctList').onclick=e=>{
+  const u=e.target.closest('[data-u]'); if(u){unit=u.dataset.u;cats.clear();el('ctQ').value='';el('ctF').value='';return draw();}
+  const b=e.target.closest('[data-t]'); if(b&&!saving){const r=find(e);set(r,{t:val(r).t===b.dataset.t?'':b.dataset.t});draw();}
+};
+el('ctList').onchange=e=>{if(e.target.type==='checkbox'){set(find(e),{m:e.target.checked});draw();}};
+el('ctList').oninput=e=>{if(e.target.type!=='checkbox'){set(find(e),{q:e.target.value});foot();}};
+el('ctQ').oninput=el('ctF').onchange=draw;
+el('ctBack').onclick=()=>{unit=null;el('ctQ').value='';draw();};
+el('ctCats').onclick=e=>{const x=e.target.dataset.cat;if(x){cats.has(x)?cats.delete(x):cats.add(x);draw();}};
+el('ctTools').onclick=e=>{const t=e.target.dataset.all;if(t===undefined||saving)return;const d=shown();
+  if(d.length&&confirm(`${t?'Marcar como '+t.toLowerCase():'Limpar a marcação de'} ${d.length} equipamento(s)?`)){d.forEach(r=>set(r,{t}));draw();}};
+el('ctSave').onclick=async()=>{
+  saving=true;draw();
+  try{
+    for(const [id,v] of [...draft]){
+      const r=rows.find(x=>x.ID===id); if(!r){draft.delete(id);continue;}
+      const ch={[K[0]]:v.t,[K[1]]:v.m?'SIM':'',[K[2]]:v.q.trim()};
+      const srv=await enviar({action:'update',record:LIVE?{ID:id,...ch}:{...r,...ch}},2);
+      if(LIVE&&!(K[0] in (srv||{}))) throw new Error('publique a nova versão do Code.gs no Apps Script');
+      Object.assign(rows.find(x=>x.ID===id)||r,ch); draft.delete(id); el('ctSum').textContent=`Salvando… faltam ${draft.size}`;
+    }
+    toast('Marcações salvas');
+  }catch(e){toast('Não foi possível salvar: '+e.message);}
+  salvarCache(); saving=false; draw();
+};
+function pdf(){
+  const d=shown(), [c,u]=unit.split('|'), doc=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'});
+  const ink=[15,23,42], teal=[13,148,136], gray=[100,116,139];
+  doc.setFillColor(...ink);doc.rect(0,0,297,28,'F');doc.setFillColor(...teal);doc.rect(0,28,297,1.5,'F');
+  doc.setTextColor(255).setFont('helvetica','bold').setFontSize(17).text('Equipamentos em aluguel e comodato',12,13);
+  doc.setFont('helvetica','normal').setFontSize(9).text('GRUPO LABMEDIC',12,21);
+  doc.text('Emitido em '+new Date().toLocaleString('pt-BR'),285,13,{align:'right'});
+  doc.setTextColor(...ink).setFont('helvetica','bold').setFontSize(12);
+  const nome=doc.splitTextToSize(u,273); doc.text(nome,12,37); let y=37+nome.length*5;
+  doc.setFont('helvetica','normal').setFontSize(9).setTextColor(...gray).text(c,12,y);
+  const fl=[cats.size?'Categorias: '+[...cats].join(', '):'',el('ctF').value?'Marcação: '+el('ctF').selectedOptions[0].text:'',el('ctQ').value?'Busca: '+el('ctQ').value:''].filter(Boolean).join(' | ');
+  const ft=doc.splitTextToSize('Filtros: '+(fl||'nenhum')+(d.some(r=>draft.has(r.ID))?' | ATENÇÃO: contém marcações ainda não salvas':''),273); y+=5; doc.text(ft,12,y); y+=ft.length*4+1;
+  [['Equipamentos',d.length],['Aluguel',d.filter(r=>val(r).t==='ALUGUEL').length],['Comodato',d.filter(r=>val(r).t==='COMODATO').length],['Sem marcação',d.filter(r=>!val(r).t).length],['Consumo mínimo',d.filter(r=>val(r).m).length]].forEach(([l,n],i)=>{
+    const x=12+i*55.2; doc.setFillColor(241,245,249);doc.rect(x,y,52,15,'F');doc.setFillColor(...teal);doc.rect(x,y,1.2,15,'F');
+    doc.setTextColor(...ink).setFontSize(13).text(String(n),x+5,y+7);doc.setTextColor(...gray).setFontSize(8).text(l,x+5,y+12);});
+  doc.autoTable({startY:y+20,margin:{left:12,right:12,top:14,bottom:16},
+    head:[['Categoria','Equipamento','Série','Patrimônio','Setor','Contrato','Consumo mínimo','Situação']],
+    body:d.map(r=>{const v=val(r);return [r.CATEGORIA||'—',r.EQUIPAMENTO||'—',r.SERIAL||'—',r['CD PAT']||'—',r.SETOR||'—',v.t?v.t[0]+v.t.slice(1).toLowerCase():'Sem marcação',v.m?'Sim'+(v.q?' ('+v.q+')':''):'Não',ativo(r)?'Ativo':'Inativo']}),
+    styles:{fontSize:8,cellPadding:2.2,overflow:'linebreak'},headStyles:{fillColor:ink},alternateRowStyles:{fillColor:[248,250,252]},
+    didParseCell:h=>{if(h.section==='body'&&h.column.index===6&&String(h.cell.raw).startsWith('Sim')){h.cell.styles.fontStyle='bold';h.cell.styles.textColor=[180,83,9];}}});
+  let fy=doc.lastAutoTable.finalY+22; if(fy>188){doc.addPage();fy=40;}
+  doc.setDrawColor(...gray).setTextColor(...gray).setFontSize(8);
+  [['Responsável Labmedic',30],['Responsável pela unidade',167]].forEach(([l,x])=>{doc.line(x,fy,x+100,fy);doc.text(l,x+50,fy+5,{align:'center'});});
+  const p=doc.getNumberOfPages(); for(let i=1;i<=p;i++){doc.setPage(i);doc.text(u,12,203,{maxWidth:230});doc.text(`Página ${i} de ${p}`,285,203,{align:'right'});}
+  return doc;
+}
+el('ctPdf').onclick=()=>{
+  if(!shown().length) return toast('Não há equipamentos para o PDF com esses filtros');
+  if(!window.jspdf) return toast('Biblioteca de PDF indisponível. Recarregue a página.');
+  pdfDoc=pdf(); pdfName='contratos_'+norm(unit.split('|')[1]).replace(/\W+/g,'-'); el('pdfFrame').src=pdfDoc.output('bloburl'); el('mPdf').classList.add('open');
+};
+window.openContratos=()=>{draw();el('mCt').classList.add('open');};
+addEventListener('beforeunload',e=>{if(draft.size)e.preventDefault();});
 })();
 </script>
 <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"4edd5f8ec12a48cfa682ab8261b80a79","spa":2}' crossorigin="anonymous"></script>
