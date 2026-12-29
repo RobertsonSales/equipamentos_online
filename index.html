@@ -984,6 +984,11 @@ function renderKpis(d){
     ['Em dia',c.emdia,'próxima > 30 dias','var(--ok)',c.emdia/n*100,'emdia'],
     ['Inativos',inativos,'fora de operação · cadastro mantido','#94a3b8',inativos/n*100,'_sit'],
   ];
+  /* Um card por categoria convergente, logo após o total de equipamentos */
+  K.splice(1,0,...convCats().map((cat,i)=>{
+    const l=d.filter(r=>catKey(r.CATEGORIA)===catKey(cat)), locais=new Set(l.map(localKey)).size;
+    return [esc(cat), l.length, `${locais} ${convNivel()==='unidade'?'unidade(s)':'cliente(s)'} em convergência`, ['#14b8a6','#a78bfa','#f472b6','#38bdf8'][i%4], l.length/n*100];
+  }));
   /* _proprio e _sit são botões liga/desliga; os demais filtram o status da preventiva */
   const TOG={_proprio:[proprioAtivo,'Mostrar todos os equipamentos','Mostrar apenas os equipamentos próprios'],
              _sit:[soInativos,'Mostrar todos os equipamentos (ativos e inativos)','Mostrar apenas os equipamentos inativos']};
