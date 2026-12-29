@@ -415,8 +415,19 @@ tr.inativo td:first-child{box-shadow:inset 3px 0 0 #94a3b8}
 #irExportStatus{margin-right:auto;font-size:12px;color:var(--muted)}#irExportStatus.error{color:#fda4af}
 #installReport button:disabled{opacity:.45;cursor:not-allowed}
 @media(max-width:600px){#installReport{width:calc(100% - 14px);max-height:calc(100% - 14px)}.ir-shell{max-height:calc(100dvh - 16px)}#installReport .ir-head,.ir-scroll,.ir-foot{padding-left:12px;padding-right:12px}.ir-controls label:not(.ir-check){flex:1 1 120px}}
-</style>
-</head>
+.filters .ir-entry .btn{width:100%;text-align:left}
+.conv{margin:0 0 14px}
+.conv h3{margin:0 0 4px}
+.conv p{margin:0 0 10px;font-size:13px;color:var(--muted)}
+.conv-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.conv .btn[aria-pressed="true"]{border-color:#14b8a6;background:#14b8a62e;box-shadow:inset 0 0 0 1px #14b8a6}
+.conv label{font-size:13px;display:flex;gap:6px;align-items:center;cursor:pointer}
+.conv-res{margin-top:12px;max-height:300px;overflow:auto}
+.conv table{width:100%;border-collapse:collapse;font-size:13px}
+.conv th,.conv td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left}
+.conv th{position:sticky;top:0;background:var(--panel)}
+.conv .num{text-align:right;font-variant-numeric:tabular-nums}
+.fdd-btn:disabled{opacity:.5;cursor:not-allowed}
 <body>
 <section id="hero" role="dialog" aria-label="Página inicial — GRUPO LABMEDIC - Patrimônio">
   <div class="hero-slides" id="heroSlides"></div>
@@ -473,6 +484,7 @@ tr.inativo td:first-child{box-shadow:inset 3px 0 0 #94a3b8}
 
 <main>
   <div class="filters" id="filters"></div>
+  <section class="card conv" id="conv" aria-label="Convergência de categorias"></section>
   <div class="chips" id="chips"></div>
 
   <section class="kpis" id="kpis"></section>
@@ -718,9 +730,31 @@ const sel = k => { const v=state.f[k]; return Array.isArray(v) ? v : (v ? [Strin
 const single = k => { const a=sel(k); return a.length===1 ? a[0] : ''; };
 const optText = (k,v) => k==='_status' ? ST[v] : k==='_sit' ? SIT[v] : v;
 const isProprio = r => norm(r['CD PAT']) === 'proprio';
+/* CONVERGÊNCIA: locais (unidade ou cliente) que possuem equipamentos ATIVOS em TODAS as categorias marcadas.
+   É avaliada sobre o parque inteiro; os demais filtros apenas recortam o que é exibido desses locais. */
+const convCats = () => state.f._conv || [];
+const convNivel = () => state.f._convNivel || 'unidade';
+const catKey = v => norm(v).trim();
+const localKey = r => !r.CLIENTE ? '' : norm(r.CLIENTE).trim() + (convNivel()==='unidade' ? '|'+norm(r.UNIDADE).trim() : '');
+let convLocais = new Set();
+function atualizarConv(){
+  const alvo = convCats().map(catKey), m = new Map();
+  if(alvo.length) rows.forEach(r=>{
+    const k=localKey(r), c=catKey(r.CATEGORIA);
+    if(!k || !ativo(r) || !alvo.includes(c)) return;
+    if(!m.has(k)) m.set(k,new Set());
+    m.get(k).add(c);
+  });
+  convLocais = new Set([...m].filter(([,v])=>v.size===alvo.length).map(([k])=>k));
+}
 /* Registro atende aos filtros ativos (opcionalmente ignorando um deles) */
 function matchF(r, skip, ignorePreventiveDates=false){
-  for(const [k] of FILTERS){ if(k===skip) continue; const a=sel(k); if(a.length && !a.includes(valOf(r,k))) return false; }
+  const conv = convCats(), soConv = conv.length && !state.f._convTudo;
+  if(conv.length){
+    if(!convLocais.has(localKey(r))) return false;
+    if(soConv && !conv.map(catKey).includes(catKey(r.CATEGORIA))) return false;
+  }
+  for(const [k] of FILTERS){ if(k===skip || (soConv && k==='CATEGORIA')) continue; const a=sel(k); if(a.length && !a.includes(valOf(r,k))) return false; }
   if(state.f._proprio && !isProprio(r)) return false;
   if(!ignorePreventiveDates && skip!=='_de' && state.f._de && !(r['PROX.']>=state.f._de)) return false;
   if(!ignorePreventiveDates && skip!=='_ate' && state.f._ate && !(r['PROX.'] && r['PROX.']<=state.f._ate)) return false;
@@ -729,6 +763,7 @@ function matchF(r, skip, ignorePreventiveDates=false){
 /* Opções = valores existentes considerando os DEMAIS filtros (cascata), com contagem.
    Itens já marcados continuam visíveis mesmo que saiam do escopo. */
 function optionsFor(k){
+  atualizarConv();
   const cnt=new Map(); rows.filter(r=>matchF(r,k)).forEach(r=>{ const v=valOf(r,k); if(v!=='') cnt.set(v,(cnt.get(v)||0)+1); });
   sel(k).forEach(v=>{ if(!cnt.has(v)) cnt.set(v,0); });
   return [...cnt.entries()].sort((a,b)=>cmpPt(optText(k,a[0]),optText(k,b[0])));
@@ -737,7 +772,9 @@ function optionsFor(k){
 function activeFilters(){
   const L=[];
   if(state.f._proprio) L.push(['_proprio','Patrimônio','Próprios']);
-  FILTERS.forEach(([k,l])=>{ const a=sel(k); if(a.length) L.push([k,l, a.length>1 && rotuloSel(k,a).startsWith('Todas exceto') ? rotuloSel(k,a) : a.map(v=>optText(k,v)).join(', ')]); });
+  const soConv = convCats().length && !state.f._convTudo;
+  if(convCats().length) L.push(['_conv', `Convergência por ${convNivel()}`, convCats().join(' + ') + (soConv?'':' (parque completo)')]);
+  FILTERS.forEach(([k,l])=>{ const a=sel(k); if(soConv && k==='CATEGORIA') return; if(a.length) L.push([k,l, a.length>1 && rotuloSel(k,a).startsWith('Todas exceto') ? rotuloSel(k,a) : a.map(v=>optText(k,v)).join(', ')]); });
   if(state.f._de) L.push(['_de','Próx. preventiva de',br(state.f._de)]);
   if(state.f._ate) L.push(['_ate','Próx. preventiva até',br(state.f._ate)]);
   return L;
@@ -820,6 +857,9 @@ function buildFilters(){
     dd.querySelector('.fdd-txt').textContent=txt; dd.querySelector('.fdd-btn').title=chosen.map(v=>optText(k,v)).join(', ')||'Todos';
     dd.classList.toggle('active', chosen.length>0);
     applyFddSearch(dd);
+    const travado = k==='CATEGORIA' && convCats().length>0 && !state.f._convTudo, b=dd.querySelector('.fdd-btn');
+    b.disabled = travado;
+    if(travado){ dd.querySelector('.fdd-txt').textContent='Pela convergência'; b.title='Definida pelo painel Convergência de categorias'; dd.classList.remove('open'); }
   });
   box.querySelectorAll('input[type=date]').forEach(el=>{ el.value=state.f[el.dataset.k]||''; });
 }
@@ -841,6 +881,7 @@ function parseQuery(q){
   return {terms,fields};
 }
 function filtered({ignorePreventiveDates=false}={}){
+  atualizarConv();
   const {terms,fields}=parseQuery(state.q);
   return rows.filter(r=>{
     if(!matchF(r,undefined,ignorePreventiveDates)) return false;
@@ -890,7 +931,41 @@ function suggest(){
 /* ======================= RENDER ======================= */
 function render(){
   const data = filtered(); chips();
-  renderKpis(data); renderInsights(data); renderCharts(data); renderTree(data); renderTable(data);
+  renderConv(data); renderKpis(data); renderInsights(data); renderCharts(data); renderTree(data); renderTable(data);
+}
+function renderConv(d){
+  const box=$('#conv'), cats=convCats(), nivel=convNivel(), porUni=nivel==='unidade';
+  const foco = box.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+  const todas=uniq('CATEGORIA');
+  cats.forEach(c=>{ if(!todas.includes(c)) todas.push(c); });
+  const btn=(id,txt,on)=>`<button type="button" class="btn sm" data-id="${esc(id)}" aria-pressed="${on}">${esc(txt)}</button>`;
+  let res='';
+  if(cats.length){
+    const g=new Map();
+    d.forEach(r=>{ const k=localKey(r); if(!g.has(k)) g.set(k,{cli:r.CLIENTE,uni:r.UNIDADE||'—',l:[]}); g.get(k).l.push(r); });
+    const L=[...g.values()].sort((a,b)=>b.l.length-a.l.length || cmpPt(a.cli,b.cli));
+    const nCli=new Set(L.map(x=>norm(x.cli))).size;
+    res = L.length ? `<div class="conv-row" role="status"><b>${porUni?`${L.length} unidade(s) de ${nCli} cliente(s)`:`${nCli} cliente(s)`} com ${esc(cats.join(' + '))}</b></div>
+      <div class="conv-res"><table><thead><tr><th>Cliente</th>${porUni?'<th>Unidade</th>':''}${cats.map(c=>`<th class="num">${esc(c)}</th>`).join('')}<th class="num">Exibidos</th></tr></thead><tbody>
+      ${L.map(x=>`<tr><td>${esc(x.cli)}</td>${porUni?`<td>${esc(x.uni)}</td>`:''}${cats.map(c=>`<td class="num">${x.l.filter(r=>catKey(r.CATEGORIA)===catKey(c)).length}</td>`).join('')}<td class="num">${x.l.length}</td></tr>`).join('')}</tbody></table></div>`
+      : `<div class="conv-row" role="status">${convLocais.size?'Há locais convergentes, mas nenhum equipamento deles atende à busca e aos demais filtros.':`Nenhum ${porUni?'local (unidade)':'cliente'} reúne todas essas categorias. ${porUni?'Experimente “Mesmo cliente”.':'Desmarque uma categoria.'}`}</div>`;
+  }
+  box.innerHTML = `<h3>Convergência de categorias</h3>
+    <p>Marque duas ou mais categorias para ver somente quem possui equipamentos ativos em todas elas.</p>
+    <div class="conv-row" role="group" aria-label="Categorias">${todas.map(c=>btn('cat:'+c,c,cats.includes(c))).join('')}</div>
+    <div class="conv-row" role="group" aria-label="Nível da convergência"><span>Reunidas na</span>${btn('nivel:unidade','Mesma unidade',porUni)}${btn('nivel:cliente','Mesmo cliente',!porUni)}
+      <label><input type="checkbox" data-id="tudo" ${state.f._convTudo?'checked':''}> Mostrar também as outras categorias desses locais</label>
+      ${cats.length?'<button type="button" class="btn sm" data-id="limpar">Limpar convergência</button>':''}</div>${res}`;
+  const aplicar=()=>{ buildFilters(); render(); };
+  box.querySelectorAll('button[data-id]').forEach(b=>b.onclick=()=>{
+    const id=b.dataset.id, v=id.slice(id.indexOf(':')+1);
+    if(id==='limpar') delete state.f._conv;
+    else if(id.startsWith('nivel:')) state.f._convNivel=v;
+    else state.f._conv = cats.includes(v) ? cats.filter(c=>c!==v) : cats.concat(v);
+    aplicar();
+  });
+  box.querySelector('[data-id="tudo"]').onchange=e=>{ state.f._convTudo=e.target.checked; aplicar(); };
+  if(foco) [...box.querySelectorAll('[data-id]')].find(e=>e.dataset.id===foco)?.focus();
 }
 function renderKpis(d){
   const c={vencida:0,proxima:0,emdia:0,sem:0}; d.forEach(r=>c[status(r)]++);
